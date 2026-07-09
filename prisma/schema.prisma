@@ -1,0 +1,146 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Organization {
+  id        String   @id @default(uuid())
+  name      String
+  slug      String   @unique
+  logo      String?
+  isActive  Boolean  @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users      User[]
+  roles      Role[]
+
+  @@map("organizations")
+}
+
+model Role {
+  id             String   @id @default(uuid())
+
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  name           String
+  description    String?
+  isSystem       Boolean @default(false)
+
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  users          User[]
+  rolePermissions RolePermission[]
+
+  @@unique([organizationId, name])
+  @@map("roles")
+}
+
+model Permission {
+  id          String   @id @default(uuid())
+
+  key         String   @unique
+  name        String
+  description String?
+
+  rolePermissions RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model User {
+  id               String   @id @default(uuid())
+
+  organizationId   String
+  roleId           String
+
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  role             Role         @relation(fields: [roleId], references: [id])
+
+  firstName        String
+  lastName         String
+
+  email            String
+  password         String
+
+  phone            String?
+  avatar           String?
+
+  isEmailVerified  Boolean @default(false)
+  isActive         Boolean @default(true)
+
+  loginAttempts    Int       @default(0)
+  lockedUntil      DateTime?
+
+  lastLogin        DateTime?
+
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  refreshTokens    RefreshToken[]
+
+  @@unique([organizationId, email])
+  @@map("users")
+}
+
+model RefreshToken {
+  id         String   @id @default(uuid())
+
+  userId     String
+  user       User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  token      String
+  expiresAt  DateTime
+  revokedAt  DateTime?
+
+  createdAt  DateTime @default(now())
+
+  @@map("refresh_tokens")
+}
+
+model PendingRegistration {
+  id                String   @id @default(uuid())
+
+  organizationName  String
+  organizationSlug  String
+
+  firstName         String
+  lastName          String
+
+  email             String   @unique
+
+  passwordHash      String
+
+  otpHash           String
+
+  otpExpiresAt      DateTime
+
+  otpAttempts       Int      @default(0)
+
+  resendCount       Int      @default(0)
+
+  lastOtpSentAt     DateTime?
+
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@map("pending_registrations")
+}
