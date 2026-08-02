@@ -17,7 +17,6 @@ model Organization {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  users      User[]
   roles      Role[]
 
   @@map("organizations")
@@ -36,7 +35,6 @@ model Role {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  users          User[]
   rolePermissions RolePermission[]
 
   @@unique([organizationId, name])
@@ -66,41 +64,6 @@ model RolePermission {
   @@map("role_permissions")
 }
 
-model User {
-  id               String   @id @default(uuid())
-
-  organizationId   String
-  roleId           String
-
-  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  role             Role         @relation(fields: [roleId], references: [id])
-
-  firstName        String
-  lastName         String
-
-  email            String
-  password         String
-
-  phone            String?
-  avatar           String?
-
-  isEmailVerified  Boolean @default(false)
-  isActive         Boolean @default(true)
-
-  loginAttempts    Int       @default(0)
-  lockedUntil      DateTime?
-
-  lastLogin        DateTime?
-
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
-
-  refreshTokens    RefreshToken[]
-
-  @@unique([organizationId, email])
-  @@map("users")
-}
-
 model RefreshToken {
   id         String   @id @default(uuid())
 
@@ -116,31 +79,61 @@ model RefreshToken {
   @@map("refresh_tokens")
 }
 
-model PendingRegistration {
+model Registration {
   id                String   @id @default(uuid())
 
-  organizationName  String
-  organizationSlug  String
-
-  firstName         String
-  lastName          String
+  fullName          String
 
   email             String   @unique
-
-  passwordHash      String
+  phone             String?   @unique
 
   otpHash           String
 
   otpExpiresAt      DateTime
-
   otpAttempts       Int      @default(0)
 
   resendCount       Int      @default(0)
-
   lastOtpSentAt     DateTime?
+
+  isOtpVerified     Boolean   @default(false)
+  otpVerifiedAt     DateTime?
 
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
-  @@map("pending_registrations")
+  isDeleted         Boolean   @default(false)
+
+  @@map("registrations")
+}
+
+model User {
+  id                  String    @id @default(uuid())
+
+  fullName            String
+  avatar              String?
+
+  email               String?   @unique
+  phone               String?   @unique
+
+  password            String
+
+  isEmailVerified     Boolean   @default(false)
+  isPhoneVerified     Boolean   @default(false)
+
+
+  loginAttempts       Int       @default(0)
+  lockedUntil         DateTime?
+
+  lastLoginAt         DateTime?
+  passwordChangedAt   DateTime?
+
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  isActive            Boolean   @default(true)
+  isDeleted           Boolean   @default(false)
+
+  refreshTokens       RefreshToken[]
+
+  @@map("users")
 }

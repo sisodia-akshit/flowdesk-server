@@ -1,39 +1,47 @@
 const prisma = require("../../config/prisma");
 
-const findByEmail = async (email) => {
-  return prisma.pendingRegistration.findUnique({
+exports.findById = async (id, tx = prisma) => {
+  return tx.pendingRegistration.findUnique({
+    where: {
+      id,
+      isDeleted: false
+    },
+  });
+};
+
+exports.findByEmail = async (email, tx = prisma) => {
+  return tx.pendingRegistration.findUnique({
     where: {
       email,
+      isDeleted: false
     },
   });
 };
 
-const create = async (data) => {
-  return prisma.pendingRegistration.create({
+exports.create = async (data, tx = prisma) => {
+  return tx.pendingRegistration.create({
     data,
   });
 };
 
-const update = async (id, data) => {
-  return prisma.pendingRegistration.update({
+exports.update = async (id, data, tx = prisma) => {
+  return tx.pendingRegistration.update({
     where: {
       id,
+      isDeleted: false
     },
     data,
   });
 };
 
-const remove = async (id) => {
-  return prisma.pendingRegistration.delete({
+exports.remove = async (id, tx = prisma) => {
+  return tx.pendingRegistration.update({
     where: {
       id,
+      isDeleted: false
     },
+    data: {
+      isDeleted: true
+    }
   });
-};
-
-module.exports = {
-  findByEmail,
-  create,
-  update,
-  remove,
 };

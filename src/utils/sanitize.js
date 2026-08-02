@@ -1,10 +1,7 @@
 const sanitizeUser = (user) => {
     return {
         id: user.id,
-        organizationId: user.organizationId,
-        roleId: user.roleId,
-        firstName: user.firstName,
-        lastName: user.lastName,
+        fullName: user.fullName,
         email: user.email,
         phone: user.phone,
         avatar: user.avatar,
