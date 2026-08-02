@@ -1,14 +1,20 @@
 const express = require("express");
 
-const controller = require("./auth.controller");
 const validate = require("../../middleware/validate.middleware");
-const { registerSchema, verifyOtpSchema, resendOtpSchema, loginSchema } = require("./auth.validation");
+
+const { authenticate, signupAuthenticate } = require("../../middleware/auth.middleware");
+const controller = require("./auth.controller");
+const { registerSchema, verifyOtpSchema, loginSchema, signupSchema, forgetSchema } = require("./auth.validation");
 
 const router = express.Router();
 
 router.post("/register", validate(registerSchema), controller.register);
-router.post("/verify-otp", validate(verifyOtpSchema), controller.verifyOtp);
-router.post("/resend-otp", validate(resendOtpSchema), controller.resendOtp);
+router.post("/verify-otp", signupAuthenticate, validate(verifyOtpSchema), controller.verifyOtp);
+router.post("/resend-otp", signupAuthenticate, controller.resendOtp);
+router.post("/signup", signupAuthenticate, validate(signupSchema), controller.signup);
 router.post("/login", validate(loginSchema), controller.login);
+router.post("/refresh", controller.refresh);
+// router.post("/forget", validate(forgetSchema), controller.forget);
+router.post("/logout", authenticate, controller.logout);
 
 module.exports = router;

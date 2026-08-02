@@ -6,7 +6,7 @@ const generateOtp = () => {
 };
 
 const getOtpExpiry = () => {
-  return new Date(Date.now() + 10 * 60 * 1000);
+  return new Date(Date.now() + parseInt(process.env.OTP_EXPIRES));
 };
 
 module.exports = {

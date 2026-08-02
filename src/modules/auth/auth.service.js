@@ -1,67 +1,69 @@
 const prisma = require("../../config/prisma");
-
 const bcrypt = require("bcrypt");
 
-const mailService = require("../mail/mail.service");
+const CustomError = require("../../shared/errors/CustomError");
 
-const organizationRepository = require("../organizations/organization.repository");
-const roleRepository = require("../roles/role.repository");
+// Database Repositories 
+const REGISTRATION = require("./auth.repository");
 const userRepository = require("../users/user.repository");
-const pendingRegistrationRepository = require("../pending-registrations/pending-registration.repository");
-const refreshTokenRepository = require("../refreshTokens/refreshToken.repository");
+const MAIL_SERVICE = require("../mail/mail.service");
+const REFRESH_TOKEN = require("../refreshTokens/refreshToken.repository");
 
 const slugify = require("../../utils/slug");
-const { hashPassword, hashOtp, compareOtp, comparePassword } = require("../../utils/password");
+const { hashPassword, hashOtp, compareOtp, comparePassword, validatePassword } = require("../../utils/password");
 const { generateOtp, getOtpExpiry } = require("../../utils/otp");
-const CustomError = require("../../shared/errors/CustomError");
 const { hasCooldownPassed } = require("../../utils/hasCooldownPassed ");
 const { sanitizeOrganization, sanitizeUser } = require("../../utils/sanitize");
-const { generateAccessToken, generateRefreshToken } = require("../../shared/jwt/jwt.service");
+const { generateAccessToken, generateRefreshToken, verifyRefreshToken } = require("../../shared/jwt/jwt.service");
 const { getTokenExpiry } = require("../../utils/date");
 
+const findByEmail = async (email) => {
+    const existing = await REGISTRATION.findByEmail(email);
+    if (!existing) throw new CustomError(404, "Email not found. Please register");
+    return existing;
+}
+const findById = async (id) => {
+    const existing = await REGISTRATION.findById(id);
+    if (!existing) throw new CustomError(404, "User not found. Please register");
+    return existing;
+}
+
 const register = async (payload) => {
-
-    let slug = payload?.organizationSlug
-    if (!payload?.organizationSlug) slug = slugify(payload.organizationName);
-
-    const existingOrganization = await organizationRepository.findBySlug(slug);
-    if (existingOrganization) throw new CustomError(409, `Organization ${existingOrganization.name} already exists.`);
-
     const user = await userRepository.findByEmail(payload.email);
     if (user) throw new CustomError(409, "User already exists with this email. Please login");
-
-    const passwordHash = await hashPassword(payload.password);
 
     const otp = generateOtp();
     const otpHash = await hashOtp(otp);
 
     let result;
-    const existing = await pendingRegistrationRepository.findByEmail(payload.email);
+    const existing = await REGISTRATION.findByEmail(payload.email);
     if (existing) {
-        if (!hasCooldownPassed(existing.lastOtpSentAt, 2)) throw new CustomError(429, "Please wait 2 minutes before requesting another OTP.");
+        if (!hasCooldownPassed(existing.lastOtpSentAt, Number(process.env.OTP_COOLDOWN_MINUTES))) {
+            throw new CustomError(
+                429,
+                "Please wait "
+                + process.env.OTP_COOLDOWN_MINUTES
+                + " minutes before requesting another OTP."
+            );
+        }
 
-        await pendingRegistrationRepository.update(existing.id, { otpAttempts: 0 });
-        result = await pendingRegistrationRepository.update(existing.id, {
-            organizationName: payload.organizationName,
-            organizationSlug: slug,
-            firstName: payload.firstName,
-            lastName: payload.lastName,
+        await REGISTRATION.update(existing.id, { otpAttempts: 0 });
+        result = await REGISTRATION.update(existing.id, {
+            fullName: payload.fullName,
             email: payload.email,
-            passwordHash,
             otpHash,
             otpExpiresAt: getOtpExpiry(),
             lastOtpSentAt: new Date(),
+            isOtpVerified: false,
+            otpVerifiedAt: null,
+            updatedAt: new Date(),
         })
 
     } else {
 
-        result = await pendingRegistrationRepository.create({
-            organizationName: payload.organizationName,
-            organizationSlug: slug,
-            firstName: payload.firstName,
-            lastName: payload.lastName,
+        result = await REGISTRATION.create({
+            fullName: payload.fullName,
             email: payload.email,
-            passwordHash,
             otpHash,
             otpExpiresAt: getOtpExpiry(),
             lastOtpSentAt: new Date(),
@@ -69,30 +71,28 @@ const register = async (payload) => {
     }
 
     try {
-        await mailService.sendOtp(payload.email, otp);
+        await MAIL_SERVICE.sendOtp(payload.email, otp);
     } catch (err) {
-        await pendingRegistrationRepository.remove(result.id);
+        await REGISTRATION.remove(result.id);
         throw new CustomError(
             500,
             "Failed to send verification email."
         );
     }
 
-    return result;
+    const accessToken = generateAccessToken({ id: result.id });
+
+    return { accessToken };
 };
 
-const verifyOtp = async (payload) => {
-    const existing = await pendingRegistrationRepository.findByEmail(payload.email);
-    if (!existing) throw new CustomError(404, "Email not found. Please register");
+const verifyOtp = async (payload, registeredUser) => {
 
-    if (existing.otpAttempts >= process.env.MAX_OTP_VERIFYING_ATTEMPTS) throw new CustomError(429, "Too many invalid OTP attempts. Please request a new OTP.");
+    if (registeredUser.otpAttempts >= process.env.MAX_OTP_VERIFYING_ATTEMPTS) throw new CustomError(429, "Too many invalid OTP attempts. Please request a new OTP.");
+    if (registeredUser.otpExpiresAt < new Date()) throw new CustomError(400, "Invalid OTP or expired");
 
-
-    if (existing.otpExpiresAt < new Date()) throw new CustomError(400, "Invalid OTP or expired");
-
-    const isValidOtp = await compareOtp(payload.otp, existing.otpHash);
+    const isValidOtp = await compareOtp(payload.otp, registeredUser.otpHash);
     if (!isValidOtp) {
-        await pendingRegistrationRepository.update(existing.id, {
+        await REGISTRATION.update(registeredUser.id, {
             otpAttempts: {
                 increment: 1,
             },
@@ -100,73 +100,90 @@ const verifyOtp = async (payload) => {
         throw new CustomError(400, "Invalid OTP or expired");
     }
 
-    await pendingRegistrationRepository.update(existing.id, { otpAttempts: 0 });
-    return await signup(existing)
+    await REGISTRATION.update(registeredUser.id, {
+        isOtpVerified: true,
+        otpVerifiedAt: new Date(),
+        updatedAt: new Date(),
+    });
+    const accessToken = generateAccessToken({ id: registeredUser.id });
+
+    return { accessToken };
 }
 
-const signup = async (payload) => {
-    const existingOrganization = await organizationRepository.findBySlug(payload.organizationSlug);
-    if (existingOrganization) throw new CustomError(409, `Organization ${existingOrganization.name} already exists.`);
+const signup = async (payload, registeredUser) => {
+    if (!registeredUser.isOtpVerified) throw new CustomError(400, "Please verify before signup.");
+    if (hasCooldownPassed(registeredUser.otpVerifiedAt, Number(process.env.OTP_VERIFY_WINDOW))) {
+        throw new CustomError(400, "Signup timeout. Please verify again");
+    }
 
-    const user = await userRepository.findByEmail(payload.email);
-    if (user) throw new CustomError(409, "User already exists with this email. Please login");
+    validatePassword(payload.password);
 
-    const result = await prisma.$transaction(async (tx) => {
-        const organization =
-            await organizationRepository.create({
-                name: payload.organizationName,
-                slug: payload.organizationSlug,
-            }, tx);
+    const isAlreadyExist = await userRepository.findByEmail(registeredUser.email);
+    if (isAlreadyExist) throw new CustomError(409, "User already exists with this email. Please login");
 
-        const ownerRole =
-            await roleRepository.create({
-                organizationId: organization.id,
-                name: "Owner",
-                isSystem: true,
-            }, tx);
+    const passwordHash = await hashPassword(payload.password);
+    let user;
+    let accessToken;
+    let refreshToken;
 
-        const user =
-            await userRepository.create({
-                organizationId: organization.id,
-                roleId: ownerRole.id,
-                firstName: payload.firstName,
-                lastName: payload.lastName,
-                email: payload.email,
-                password: payload.passwordHash,
-                isEmailVerified: true,
-            }, tx);
+    await prisma.$transaction(async (tx) => {
 
-        return {
-            organization: sanitizeOrganization(organization),
-            user: sanitizeUser(user),
-        }
+        user = await userRepository.create({
+            fullName: registeredUser.fullName,
+            email: registeredUser.email,
+            password: passwordHash,
+            isEmailVerified: true,
+        }, tx);
+
+        accessToken = generateAccessToken({ id: user.id });
+        refreshToken = generateRefreshToken({ id: user.id })
+
+        await REFRESH_TOKEN.create({
+            userId: user.id,
+            token: refreshToken,
+            expiresAt: getTokenExpiry(process.env.JWT_REFRESH_EXPIRES),
+        }, tx)
+
+        await REGISTRATION.remove(registeredUser.id, tx);
     });
 
-    await pendingRegistrationRepository.remove(payload.id);
 
-    return result
+
+    return {
+        accessToken,
+        refreshToken,
+        user: sanitizeUser(user),
+    }
 }
 
-const resendOtp = async (payload) => {
-    const existing = await pendingRegistrationRepository.findByEmail(payload.email);
-    if (!existing) throw new CustomError(404, "Email not found. Please register");
+const resendOtp = async (registeredUser) => {
 
-    if (!hasCooldownPassed(existing.lastOtpSentAt, 2)) throw new CustomError(429, "Please wait 2 minutes before requesting another OTP.");
+    if (!hasCooldownPassed(registeredUser.lastOtpSentAt, Number(process.env.OTP_COOLDOWN_MINUTES))) {
+        throw new CustomError(
+            429,
+            "Please wait "
+            + process.env.OTP_COOLDOWN_MINUTES
+            + "minutes before requesting another OTP."
+        );
+    }
 
     const otp = generateOtp();
     const otpHash = await hashOtp(otp);
 
-    await pendingRegistrationRepository.update(existing.id, {
+    await REGISTRATION.update(registeredUser.id, {
         otpHash,
         otpExpiresAt: getOtpExpiry(),
         lastOtpSentAt: new Date(),
         otpAttempts: 0,
+        isOtpVerified: false,
+        otpVerifiedAt: null,
+        updatedAt: new Date(),
     })
 
     try {
-        await mailService.sendOtp(payload.email, otp);
+        await MAIL_SERVICE.sendOtp(registeredUser.email, otp);
     } catch (err) {
-        await pendingRegistrationRepository.remove(result.id);
+        await REGISTRATION.remove(registeredUser.id);
         throw new CustomError(500, "Failed to send verification email.");
     }
     return true
@@ -181,7 +198,7 @@ const login = async (payload) => {
     if (!isValidPassword) {
         const attempts = existing.loginAttempts + 1;
 
-        if (attempts >= process.env.MAX_LOGIN_ATTEMPTS) {
+        if (attempts >= Number(process.env.MAX_LOGIN_ATTEMPTS)) {
             await userRepository.update(existing.id, {
                 loginAttempts: 0,
                 lockedUntil: new Date(Date.now() + process.env.ACCOUNT_LOCK_MINUTES * 60 * 1000),
@@ -196,25 +213,17 @@ const login = async (payload) => {
         throw new CustomError(401, "Invalid email or password");
     }
 
-    const accessToken = generateAccessToken({
-        id: existing.id,
-        organizationId: existing.organizationId,
-        roleId: existing.roleId
-    })
-    const refreshToken = generateRefreshToken({
-        id: existing.id,
-        organizationId: existing.organizationId,
-        roleId: existing.roleId
-    })
+    const accessToken = generateAccessToken({ id: existing.id })
+    const refreshToken = generateRefreshToken({ id: existing.id })
 
     await prisma.$transaction(async (tx) => {
         await userRepository.update(existing.id, {
             loginAttempts: 0,
             lockedUntil: null,
-            lastLogin: new Date(),
+            lastLoginAt: new Date(),
         }, tx);
 
-        await refreshTokenRepository.create({
+        await REFRESH_TOKEN.create({
             userId: existing.id,
             token: refreshToken,
             expiresAt: getTokenExpiry(process.env.JWT_REFRESH_EXPIRES),
@@ -228,10 +237,58 @@ const login = async (payload) => {
     }
 }
 
+const refresh = async (refreshToken) => {
+    if (!refreshToken) throw new CustomError(404, "Refresh token not found.");;
+    if (!verifyRefreshToken(refreshToken)) throw new CustomError(401, "Invalid refresh token.");
+
+    const existing = await REFRESH_TOKEN.findByToken(refreshToken);
+    if (!existing) throw new CustomError(401, "Invalid refresh token.");
+
+    if (existing.revokedAt) throw new CustomError(401, "Refresh token has been revoked.");
+    if (existing.expiresAt < new Date()) throw new CustomError(401, "Refresh token has expired.");
+
+    const accessToken = generateAccessToken({ id: existing.userId })
+    refreshToken = generateRefreshToken({ id: existing.userId })
+
+    await REFRESH_TOKEN.update(existing.id, {
+        token: refreshToken,
+        expiresAt: getTokenExpiry(process.env.JWT_REFRESH_EXPIRES),
+    });
+
+    return {
+        accessToken,
+        refreshToken
+    }
+};
+
+const forget = async (payload) => {
+    const existing = await userRepository.findByEmail(payload.email);
+    if (!existing) return;
+
+
+};
+
+const logout = async (refreshToken) => {
+    if (!refreshToken) return;
+    if (!verifyRefreshToken(refreshToken)) return;
+
+    const existing = await REFRESH_TOKEN.findByToken(refreshToken);
+    if (!existing) return;
+
+    await REFRESH_TOKEN.update(existing.id, {
+        revokedAt: new Date(),
+    });
+};
+
 module.exports = {
     register,
     verifyOtp,
-    signup,
     resendOtp,
+    signup,
     login,
-};
+    logout,
+    findByEmail,
+    findById,
+    refresh,
+    forget,
+}

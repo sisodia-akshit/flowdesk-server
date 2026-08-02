@@ -1,5 +1,13 @@
 const prisma = require("../../config/prisma");
 
+const findById = async (id, tx = prisma) => {
+  return tx.user.findUnique({
+    where: {
+      id,
+    },
+  });
+};
+
 const findByEmail = async (email, tx = prisma) => {
   return tx.user.findFirst({
     where: {
@@ -7,6 +15,18 @@ const findByEmail = async (email, tx = prisma) => {
     },
   });
 };
+
+const findUnique = async (id, tx = prisma) => {
+  return tx.user.findFirst({
+    where: {
+      id,
+    },
+    include: {
+      organization: true,
+      role: true
+    },
+  });
+}
 
 const create = async (data, tx = prisma) => {
   return tx.user.create({
@@ -24,7 +44,9 @@ const update = async (id, data, tx = prisma) => {
 };
 
 module.exports = {
+  findById,
   findByEmail,
   create,
   update,
+  findUnique,
 };
