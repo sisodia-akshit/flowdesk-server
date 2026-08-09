@@ -1,4 +1,5 @@
 const bcrypt = require("bcrypt");
+const crypto = require("crypto");
 const CustomError = require("../shared/errors/CustomError");
 
 const hashPassword = async (password) => {
@@ -27,11 +28,23 @@ const validatePassword = (password) => {
 
   return null;
 };
+const generateResetPasswordToken = () => {
+  return crypto.randomBytes(32).toString("hex");
+
+};
+const hashResetPasswordToken = (resetToken) => {
+  return crypto
+    .createHash("sha256")
+    .update(resetToken)
+    .digest("hex");
+};
 
 module.exports = {
   hashPassword,
   comparePassword,
   hashOtp,
   compareOtp,
-  validatePassword
+  validatePassword,
+  generateResetPasswordToken,
+  hashResetPasswordToken,
 };

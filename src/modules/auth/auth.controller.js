@@ -71,14 +71,22 @@ const refresh = asyncErrorHandler(async (req, res) => {
     });
 });
 const forget = asyncErrorHandler(async (req, res) => {
-    const result = await authService.forget(req.body);
+    await authService.forget(req.body);
 
     return res.status(200).json({
         status: "success",
-        message: "Reset password link sent successfully. Please check your email.",
+        message: "If an account exists, a reset link has been sent to the email.",
     });
 });
+const reset = asyncErrorHandler(async (req, res) => {
+    const { token } = req.params;
+    await authService.reset(token, req.body);
 
+    return res.status(200).json({
+        status: "success",
+        message: "Password reset successfully.",
+    });
+});
 const logout = asyncErrorHandler(async (req, res) => {
     await authService.logout(req.cookies.refreshToken);
 
@@ -91,7 +99,7 @@ const logout = asyncErrorHandler(async (req, res) => {
     });
 });
 
-module.exports = {
+const controller = {
     register,
     verifyOtp,
     resendOtp,
@@ -100,4 +108,7 @@ module.exports = {
     refresh,
     forget,
     logout,
+    reset,
 };
+
+module.exports = controller

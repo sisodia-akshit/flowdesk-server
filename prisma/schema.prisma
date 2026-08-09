@@ -22,23 +22,29 @@ model Organization {
   @@map("organizations")
 }
 
-model Role {
-  id             String   @id @default(uuid())
+model PasswordReset {
+  id                String    @id @default(uuid())
 
-  organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId            String
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  name           String
-  description    String?
-  isSystem       Boolean @default(false)
+  tokenHash         String?   @unique
+  otpHash           String?
 
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  expiresAt         DateTime
 
-  rolePermissions RolePermission[]
+  isUsed            Boolean   @default(false)
+  usedAt            DateTime?
 
-  @@unique([organizationId, name])
-  @@map("roles")
+  attempts          Int       @default(0)
+
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([userId])
+  @@index([expiresAt])
+
+  @@map("password_resets")
 }
 
 model Permission {
@@ -51,17 +57,6 @@ model Permission {
   rolePermissions RolePermission[]
 
   @@map("permissions")
-}
-
-model RolePermission {
-  roleId       String
-  permissionId String
-
-  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
-  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
-
-  @@id([roleId, permissionId])
-  @@map("role_permissions")
 }
 
 model RefreshToken {
@@ -104,6 +99,36 @@ model Registration {
   isDeleted         Boolean   @default(false)
 
   @@map("registrations")
+}
+
+model Role {
+  id             String   @id @default(uuid())
+
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  name           String
+  description    String?
+  isSystem       Boolean @default(false)
+
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  rolePermissions RolePermission[]
+
+  @@unique([organizationId, name])
+  @@map("roles")
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
 }
 
 model User {

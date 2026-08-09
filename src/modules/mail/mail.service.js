@@ -1,36 +1,28 @@
-const nodemailer = require("nodemailer");
-
+const { MAIL } = require("./mail.repository");
 const otpTemplate = require("./templates/otp.template");
-
-const transporter = nodemailer.createTransport({
-  host: process.env.SMTP_HOST,
-  port: Number(process.env.SMTP_PORT),
-  secure: false,
-  auth: {
-    user: process.env.SMTP_USER,
-    pass: process.env.SMTP_PASS,
-  },
-});
-
-const sendMail = async ({ to, subject, html }) => {
-  return await transporter.sendMail({
-    from: process.env.SMTP_FROM,
-    to,
-    subject,
-    html,
-  });
-};
+const resetPasswordTemplate = require("./templates/resetPassword.template");
 
 const sendOtp = async (email, otp) => {
   if (process.env.NODE_ENV === 'development') return
-  return sendMail({
+  return MAIL.sendMail({
     to: email,
     subject: "Verify your FlowDesk account",
     html: otpTemplate(otp),
   });
 };
 
-module.exports = {
-  sendMail,
-  sendOtp
+const sendResetToken= async (email, resetLink) => {
+  if (process.env.NODE_ENV === 'development') return
+  return MAIL.sendMail({
+    to: email,
+    subject: "Verify your FlowDesk account",
+    html: resetPasswordTemplate(resetLink),
+  });
 };
+
+ const MAIL_SERVICES = {
+  sendOtp,
+  sendResetToken,
+};
+
+module.exports = MAIL_SERVICES

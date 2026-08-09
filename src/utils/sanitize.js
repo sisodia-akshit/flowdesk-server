@@ -5,6 +5,8 @@ const sanitizeUser = (user) => {
         email: user.email,
         phone: user.phone,
         avatar: user.avatar,
+        isActive: user.isActive,
+        updatedAt: user.updatedAt,
         createdAt: user.createdAt,
     }
 }

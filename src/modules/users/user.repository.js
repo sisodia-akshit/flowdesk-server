@@ -20,11 +20,19 @@ const findUnique = async (id, tx = prisma) => {
   return tx.user.findFirst({
     where: {
       id,
-    },
-    include: {
-      organization: true,
-      role: true
-    },
+    }
+  });
+}
+const findAll = async (params, currentUser, tx = prisma) => {
+  return tx.user.findMany({
+    select: {
+      id: true,
+      fullName: true,
+      avatar: true,
+      email: true,
+      phone: true,
+      createdAt: true,
+    }
   });
 }
 
@@ -43,10 +51,24 @@ const update = async (id, data, tx = prisma) => {
   });
 };
 
-module.exports = {
+const updatePassword = async (id, password, tx = prisma) => {
+  return tx.user.update({
+    where: {
+      id,
+    },
+    data: {
+      password
+    },
+  });
+};
+
+const USER = {
   findById,
   findByEmail,
+  findAll,
   create,
   update,
+  updatePassword,
   findUnique,
 };
+module.exports = USER;

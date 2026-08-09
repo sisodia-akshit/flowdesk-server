@@ -5,17 +5,19 @@ const CustomError = require("../../shared/errors/CustomError");
 
 // Database Repositories 
 const REGISTRATION = require("./auth.repository");
-const userRepository = require("../users/user.repository");
-const MAIL_SERVICE = require("../mail/mail.service");
+const USER = require("../users/user.repository");
+const MAIL_SERVICES = require("../mail/mail.service");
 const REFRESH_TOKEN = require("../refreshTokens/refreshToken.repository");
 
 const slugify = require("../../utils/slug");
-const { hashPassword, hashOtp, compareOtp, comparePassword, validatePassword } = require("../../utils/password");
+const { hashPassword, hashOtp, compareOtp, comparePassword, validatePassword, generateResetPasswordToken, hashResetPasswordToken } = require("../../utils/password");
 const { generateOtp, getOtpExpiry } = require("../../utils/otp");
 const { hasCooldownPassed } = require("../../utils/hasCooldownPassed ");
 const { sanitizeOrganization, sanitizeUser } = require("../../utils/sanitize");
 const { generateAccessToken, generateRefreshToken, verifyRefreshToken } = require("../../shared/jwt/jwt.service");
 const { getTokenExpiry } = require("../../utils/date");
+const { PASSWORD_RESET } = require("../passwordReset/repository");
+const USER_SERVICES = require("../users/user.service");
 
 const findByEmail = async (email) => {
     const existing = await REGISTRATION.findByEmail(email);
@@ -29,7 +31,7 @@ const findById = async (id) => {
 }
 
 const register = async (payload) => {
-    const user = await userRepository.findByEmail(payload.email);
+    const user = await USER.findByEmail(payload.email);
     if (user) throw new CustomError(409, "User already exists with this email. Please login");
 
     const otp = generateOtp();
@@ -71,7 +73,7 @@ const register = async (payload) => {
     }
 
     try {
-        await MAIL_SERVICE.sendOtp(payload.email, otp);
+        await MAIL_SERVICES.sendOtp(payload.email, otp);
     } catch (err) {
         await REGISTRATION.remove(result.id);
         throw new CustomError(
@@ -118,7 +120,7 @@ const signup = async (payload, registeredUser) => {
 
     validatePassword(payload.password);
 
-    const isAlreadyExist = await userRepository.findByEmail(registeredUser.email);
+    const isAlreadyExist = await USER.findByEmail(registeredUser.email);
     if (isAlreadyExist) throw new CustomError(409, "User already exists with this email. Please login");
 
     const passwordHash = await hashPassword(payload.password);
@@ -128,7 +130,7 @@ const signup = async (payload, registeredUser) => {
 
     await prisma.$transaction(async (tx) => {
 
-        user = await userRepository.create({
+        user = await USER.create({
             fullName: registeredUser.fullName,
             email: registeredUser.email,
             password: passwordHash,
@@ -181,7 +183,7 @@ const resendOtp = async (registeredUser) => {
     })
 
     try {
-        await MAIL_SERVICE.sendOtp(registeredUser.email, otp);
+        await MAIL_SERVICES.sendOtp(registeredUser.email, otp);
     } catch (err) {
         await REGISTRATION.remove(registeredUser.id);
         throw new CustomError(500, "Failed to send verification email.");
@@ -189,7 +191,7 @@ const resendOtp = async (registeredUser) => {
     return true
 }
 const login = async (payload) => {
-    const existing = await userRepository.findByEmail(payload.email);
+    const existing = await USER.findByEmail(payload.email);
     if (!existing) throw new CustomError(401, "Invalid email or password");
 
     if (existing.lockedUntil && existing.lockedUntil > new Date()) throw new CustomError(429, "Account is temporarily locked. Please try again later.");
@@ -199,13 +201,13 @@ const login = async (payload) => {
         const attempts = existing.loginAttempts + 1;
 
         if (attempts >= Number(process.env.MAX_LOGIN_ATTEMPTS)) {
-            await userRepository.update(existing.id, {
+            await USER.update(existing.id, {
                 loginAttempts: 0,
                 lockedUntil: new Date(Date.now() + process.env.ACCOUNT_LOCK_MINUTES * 60 * 1000),
             });
             throw new CustomError(400, "Too many login attempts. Please try again after sometime.");
         }
-        await userRepository.update(existing.id, {
+        await USER.update(existing.id, {
             loginAttempts: {
                 increment: 1,
             },
@@ -217,10 +219,11 @@ const login = async (payload) => {
     const refreshToken = generateRefreshToken({ id: existing.id })
 
     await prisma.$transaction(async (tx) => {
-        await userRepository.update(existing.id, {
+        await USER.update(existing.id, {
             loginAttempts: 0,
             lockedUntil: null,
             lastLoginAt: new Date(),
+            isActive: true
         }, tx);
 
         await REFRESH_TOKEN.create({
@@ -262,11 +265,50 @@ const refresh = async (refreshToken) => {
 };
 
 const forget = async (payload) => {
-    const existing = await userRepository.findByEmail(payload.email);
+    const existing = await USER.findByEmail(payload.email);
     if (!existing) return;
 
+    const resetToken = generateResetPasswordToken();
+    const tokenHash = hashResetPasswordToken(resetToken);
+    const PASSWORD_RESET_EXPIRES = process.env.PASSWORD_RESET_EXPIRES;
+
+    const existingToken = await PASSWORD_RESET.findByUserId(existing.id)
+    if (existingToken) {
+        await PASSWORD_RESET.update(existingToken.id, {
+            tokenHash,
+            expiresAt: Date.now() + PASSWORD_RESET_EXPIRES,
+            updatedAt: Date.now()
+        })
+    } else {
+        await PASSWORD_RESET.create({
+            userId: existing.id,
+            tokenHash,
+            expiresAt: Date.now() + PASSWORD_RESET_EXPIRES,
+        })
+    }
+    const resetLink = `${process.env.FRONTEND_URL}/auth/reset/${resetToken}`;
+    try {
+        await MAIL_SERVICES.sendResetToken(payload.email, resetLink);
+    } catch (err) {
+        await REGISTRATION.remove(result.id);
+        throw new CustomError(
+            500,
+            "Failed to send verification email."
+        );
+    }
 
 };
+
+const reset = async (resetToken, { password }) => {
+    const tokenHash = hashResetPasswordToken(resetToken);
+    const existingToken = await PASSWORD_RESET.findByToken(tokenHash);
+    if (!existingToken) throw new CustomError(400, "Invalid or expired reset link.")
+    if (existingToken && existingToken.expiresAt > Date.now()) {
+        throw new CustomError(400, "Invalid or expired reset link.")
+    }
+    const passwordHash = await hashPassword(password);
+    await USER.updatePassword(existingToken.userId, password);
+}
 
 const logout = async (refreshToken) => {
     if (!refreshToken) return;
@@ -291,4 +333,5 @@ module.exports = {
     findById,
     refresh,
     forget,
+    reset,
 }
