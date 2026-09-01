@@ -17,11 +17,11 @@ const getAll = asyncErrorHandler(async (req, res, next) => {
 })
 const getById = asyncErrorHandler(async (req, res) => {
     const { id } = req.params;
-    const result = await USER_SERVICES.getById(id)
+    const result = await USER_SERVICES.findById(id);
     res.status(200).json({
         status: "success",
-        data: sanitizeUser(req.user)
-    })
+        data: result,
+    });
 });
 const updateMe = asyncErrorHandler(async (req, res) => {
     await USER_SERVICES.updateMe(req.body, req.user)

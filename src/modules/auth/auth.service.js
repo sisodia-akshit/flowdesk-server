@@ -12,7 +12,7 @@ const REFRESH_TOKEN = require("../refreshTokens/refreshToken.repository");
 const slugify = require("../../utils/slug");
 const { hashPassword, hashOtp, compareOtp, comparePassword, validatePassword, generateResetPasswordToken, hashResetPasswordToken } = require("../../utils/password");
 const { generateOtp, getOtpExpiry } = require("../../utils/otp");
-const { hasCooldownPassed } = require("../../utils/hasCooldownPassed ");
+const { hasCooldownPassed } = require("../../utils/hasCooldownPassed");
 const { sanitizeOrganization, sanitizeUser } = require("../../utils/sanitize");
 const { generateAccessToken, generateRefreshToken, verifyRefreshToken } = require("../../shared/jwt/jwt.service");
 const { getTokenExpiry } = require("../../utils/date");
@@ -270,45 +270,54 @@ const forget = async (payload) => {
 
     const resetToken = generateResetPasswordToken();
     const tokenHash = hashResetPasswordToken(resetToken);
-    const PASSWORD_RESET_EXPIRES = process.env.PASSWORD_RESET_EXPIRES;
+    const resetExpiresMs = Number(process.env.PASSWORD_RESET_EXPIRES) || 10 * 60 * 1000;
+    const expiresAt = new Date(Date.now() + resetExpiresMs);
 
-    const existingToken = await PASSWORD_RESET.findByUserId(existing.id)
+    const existingToken = await PASSWORD_RESET.findByUserId(existing.id);
     if (existingToken) {
         await PASSWORD_RESET.update(existingToken.id, {
             tokenHash,
-            expiresAt: Date.now() + PASSWORD_RESET_EXPIRES,
-            updatedAt: Date.now()
-        })
+            expiresAt,
+            isUsed: false,
+            updatedAt: new Date(),
+        });
     } else {
         await PASSWORD_RESET.create({
             userId: existing.id,
             tokenHash,
-            expiresAt: Date.now() + PASSWORD_RESET_EXPIRES,
-        })
+            expiresAt,
+        });
     }
     const resetLink = `${process.env.FRONTEND_URL}/auth/reset/${resetToken}`;
     try {
         await MAIL_SERVICES.sendResetToken(payload.email, resetLink);
     } catch (err) {
-        await REGISTRATION.remove(result.id);
         throw new CustomError(
             500,
-            "Failed to send verification email."
+            "Failed to send password reset email."
         );
     }
-
 };
 
 const reset = async (resetToken, { password }) => {
+    validatePassword(password);
     const tokenHash = hashResetPasswordToken(resetToken);
     const existingToken = await PASSWORD_RESET.findByToken(tokenHash);
-    if (!existingToken) throw new CustomError(400, "Invalid or expired reset link.")
-    if (existingToken && existingToken.expiresAt > Date.now()) {
-        throw new CustomError(400, "Invalid or expired reset link.")
+    if (!existingToken || existingToken.isUsed) {
+        throw new CustomError(400, "Invalid or expired reset link.");
+    }
+    if (new Date(existingToken.expiresAt).getTime() < Date.now()) {
+        throw new CustomError(400, "Invalid or expired reset link.");
     }
     const passwordHash = await hashPassword(password);
-    await USER.updatePassword(existingToken.userId, password);
-}
+    await prisma.$transaction(async (tx) => {
+        await USER.updatePassword(existingToken.userId, passwordHash, tx);
+        await PASSWORD_RESET.update(existingToken.id, {
+            isUsed: true,
+            usedAt: new Date(),
+        }, tx);
+    });
+};
 
 const logout = async (refreshToken) => {
     if (!refreshToken) return;
