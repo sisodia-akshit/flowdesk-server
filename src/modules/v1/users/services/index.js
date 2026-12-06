@@ -1,6 +1,6 @@
 const CustomError = require("../../../../shared/errors/CustomError");
 const USER = require("../repositories");
-const { sanitizeUser } = require("../../../../utils/sanitize");
+const { sanitizeUser } = require("../../../../shared/sanitizeData");
 
 
 exports.findById = async (id) => {

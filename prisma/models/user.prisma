@@ -1,0 +1,31 @@
+model User {
+  id String @id @default(uuid())
+
+  fullName String
+  avatar   String?
+
+  email String? @unique
+  phone String? @unique
+
+  password String
+
+  isEmailVerified Boolean @default(false)
+  isPhoneVerified Boolean @default(false)
+
+  loginAttempts Int       @default(0)
+  lockedUntil   DateTime?
+
+  lastLoginAt       DateTime?
+  passwordChangedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  isActive  Boolean @default(true)
+  isDeleted Boolean @default(false)
+
+  refreshTokens  RefreshToken[]
+  passwordResets PasswordReset[]
+
+  @@map("users")
+}

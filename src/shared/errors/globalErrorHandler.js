@@ -16,7 +16,7 @@ const globalErrorHandler = (error, req, res, next) => {
     } else {
         res.status(error.statusCode).json({
             status: error.status,
-            message: error.message || "Internal Server Error",
+            message: error.message || "Something went wrong. Please try again later",
         });
     }
 };

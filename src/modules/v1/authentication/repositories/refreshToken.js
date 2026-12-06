@@ -1,4 +1,4 @@
-const prisma = require("../../../config/prisma");
+const prisma = require("../../../../config/prisma");
 
 const findByEmail = async (email, tx = prisma) => {
   return tx.refreshToken.findFirst({

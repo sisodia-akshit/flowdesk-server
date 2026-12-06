@@ -1,4 +1,4 @@
-const prisma = require("../../../config/prisma");
+const prisma = require("../../../../config/prisma");
 
 const create = async (data, tx = prisma) => {
   return tx.passwordReset.create({

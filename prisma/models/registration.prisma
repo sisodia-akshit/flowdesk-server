@@ -1,0 +1,24 @@
+model Registration {
+  id String @id @default(uuid())
+
+  fullName String
+  email    String  @unique
+  phone    String? @unique
+
+  otpHash      String
+  otpExpiresAt DateTime
+  otpAttempts  Int      @default(0)
+
+  resendCount   Int       @default(0)
+  lastOtpSentAt DateTime?
+
+  isOtpVerified Boolean   @default(false)
+  otpVerifiedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  isDeleted Boolean @default(false)
+
+  @@map("registrations")
+}

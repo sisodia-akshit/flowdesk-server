@@ -4,25 +4,25 @@ const bcrypt = require("../utils/bcrypt");
 const crypto = require("../utils/crypto");
 
 // Database Repositories 
-const repositories = require("../repositories");
+const REGISTRATION = require("../repositories/registration");
+const REFRESH_TOKEN = require("../repositories/refreshToken");
 const USERS = require("../../users/repositories");
-const MAIL_SERVICES = require("../../mail/mail.service");
-const REFRESH_TOKEN = require("../../refreshTokens/refreshToken.repository");
-const PASSWORD_RESET = require("../../passwordReset/repository");
+const PASSWORD_RESET = require("../repositories/passwordReset");
+const MAIL = require("../../../../shared/mail");
 
-const { generateOtp, getOtpExpiry } = require("../../../../utils/otp");
-const { hasCooldownPassed } = require("../../../../utils/hasCooldownPassed");
-const { sanitizeUser } = require("../../../../utils/sanitize");
-const { generateAccessToken, generateRefreshToken, verifyRefreshToken } = require("../../../../shared/jwt/jwt.service");
-const { getTokenExpiry } = require("../../../../utils/date");
+const { generateOtp, getOtpExpiry } = require("../../../../shared/otp");
+const { hasCooldownPassed } = require("../utils/hasCooldownPassed");
+const { sanitizeUser } = require("../../../../shared/sanitizeData");
+const { generateAccessToken, generateRefreshToken, verifyRefreshToken } = require("../../../../shared/jwt");
+const { getTokenExpiry } = require("../utils/getTokenExpiry");
 
 exports.findByEmail = async (email) => {
-    const existing = await repositories.findByEmail(email);
+    const existing = await REGISTRATION.findByEmail(email);
     if (!existing) throw new CustomError("Email not found. Please register", 404);
     return existing;
 }
 exports.findById = async (id) => {
-    const existing = await repositories.findById(id);
+    const existing = await REGISTRATION.findById(id);
     if (!existing) throw new CustomError("User not found. Please register", 404);
     return existing;
 }
@@ -35,7 +35,7 @@ exports.register = async (payload) => {
     const otpHash = await bcrypt.hashOtp(otp);
 
     let result;
-    const existing = await repositories.findByEmail(payload.email);
+    const existing = await REGISTRATION.findByEmail(payload.email);
     if (existing) {
         if (!hasCooldownPassed(existing.lastOtpSentAt, Number(process.env.OTP_COOLDOWN_MINUTES ?? 2))) {
             throw new CustomError(
@@ -43,7 +43,7 @@ exports.register = async (payload) => {
                 429,
             );
         }
-        result = await repositories.update(existing.id, {
+        result = await REGISTRATION.update(existing.id, {
             fullName: payload.fullName,
             email: payload.email,
             otpAttempts: 0,
@@ -55,7 +55,7 @@ exports.register = async (payload) => {
             updatedAt: new Date(),
         })
     } else {
-        result = await repositories.create({
+        result = await REGISTRATION.create({
             fullName: payload.fullName,
             email: payload.email,
             otpHash,
@@ -65,9 +65,9 @@ exports.register = async (payload) => {
     }
 
     try {
-        await MAIL_SERVICES.sendOtpToEmail(payload.email, otp);
+        await MAIL.sendOtpToEmail(payload.email, otp);
     } catch (error) {
-        await repositories.remove(result.id);
+        await REGISTRATION.remove(result.id);
         throw new CustomError(
             error.message ?? "Failed to send OTP."
         );
@@ -88,7 +88,7 @@ exports.verifyOtp = async (payload, registeredUser) => {
 
     const isValidOtp = await bcrypt.compareOtp(payload.otp, registeredUser.otpHash);
     if (!isValidOtp) {
-        await repositories.update(registeredUser.id, {
+        await REGISTRATION.update(registeredUser.id, {
             otpAttempts: {
                 increment: 1,
             },
@@ -96,7 +96,7 @@ exports.verifyOtp = async (payload, registeredUser) => {
         throw new CustomError("Invalid OTP or expired", 400);
     }
 
-    await repositories.update(registeredUser.id, {
+    await REGISTRATION.update(registeredUser.id, {
         isOtpVerified: true,
         otpVerifiedAt: new Date(),
         updatedAt: new Date(),
@@ -142,7 +142,7 @@ exports.signup = async (payload, registeredUser) => {
             expiresAt: getTokenExpiry(process.env.JWT_REFRESH_EXPIRES),
         }, tx)
 
-        await repositories.remove(registeredUser.id, tx);
+        await REGISTRATION.remove(registeredUser.id, tx);
     });
 
 
@@ -169,7 +169,7 @@ exports.resendOtp = async (registeredUser) => {
     const otp = generateOtp();
     const otpHash = await bcrypt.hashOtp(otp);
 
-    await repositories.update(registeredUser.id, {
+    await REGISTRATION.update(registeredUser.id, {
         otpHash,
         otpExpiresAt: getOtpExpiry(),
         lastOtpSentAt: new Date(),
@@ -180,9 +180,9 @@ exports.resendOtp = async (registeredUser) => {
     })
 
     try {
-        await MAIL_SERVICES.sendOtpToEmail(registeredUser.email, otp);
+        await MAIL.sendOtpToEmail(registeredUser.email, otp);
     } catch (error) {
-        await repositories.remove(registeredUser.id);
+        await REGISTRATION.remove(registeredUser.id);
         console.error(error)
         if (error instanceof CustomError) throw error;
         throw new CustomError("Failed to send OTP.", 500);
@@ -294,7 +294,7 @@ exports.forget = async (payload) => {
     }
     const resetLink = `${process.env.FRONTEND_URL}/auth/reset/${resetToken}`;
     try {
-        await MAIL_SERVICES.sendResetToken(payload.email, resetLink);
+        await MAIL.sendResetToken(payload.email, resetLink);
     } catch (err) {
         throw new CustomError(
             "Failed to send password reset link.",

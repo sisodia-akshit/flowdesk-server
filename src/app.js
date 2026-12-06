@@ -6,11 +6,11 @@ const cookieParser = require("cookie-parser");
 
 const CustomError = require("./shared/errors/CustomError");
 const globalErrorHandler = require("./shared/errors/globalErrorHandler");
-
+const corsOptions = require("./shared/corsOptions");
 const app = express();
 
 app.use(helmet());
-app.use(cors());
+app.use(cors(corsOptions));
 app.use(morgan("dev"));
 app.use(cookieParser());
 app.use(express.json());

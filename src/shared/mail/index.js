@@ -1,5 +1,5 @@
-const asyncHandler = require("../../../shared/errors/asyncHandler");
-const MAIL = require("./mail.repository");
+const asyncHandler = require("../errors/asyncHandler");
+const MAIL = require("./sendMail");
 const otpTemplate = require("./templates/otp.template");
 const resetPasswordTemplate = require("./templates/resetPassword.template");
 
