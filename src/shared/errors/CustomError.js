@@ -1,5 +1,5 @@
 class CustomError extends Error {
-  constructor(statusCode, message, errors = null) {
+  constructor(message, statusCode = 500, errors = null) {
     super(message);
 
     this.statusCode = statusCode;

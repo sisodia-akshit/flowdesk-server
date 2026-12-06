@@ -4,9 +4,8 @@ const cors = require("cors");
 const morgan = require("morgan");
 const cookieParser = require("cookie-parser");
 
-const routes = require("./routes");
 const CustomError = require("./shared/errors/CustomError");
-const globalErrorHandler = require("./modules/error/error.controller");
+const globalErrorHandler = require("./shared/errors/globalErrorHandler");
 
 const app = express();
 
@@ -17,8 +16,8 @@ app.use(cookieParser());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-app.use("/api", routes);
-app.all("/{*any}", (req, res, next) => next(new CustomError(404, `Cannot find ${req.originalUrl} on the server!`)));
+app.use("/api/v1", require("./modules/v1"));
+app.all("/{*any}", (req, res, next) => next(new CustomError(`Cannot find ${req.originalUrl} on the server!`, 404)));
 app.use(globalErrorHandler);
 
 module.exports = app;

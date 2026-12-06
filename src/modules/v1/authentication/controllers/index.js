@@ -1,0 +1,96 @@
+const asyncErrorHandler = require("../../../../shared/errors/asyncErrorHandler");
+const services = require("../services");
+const { accessCookieOptions, refreshCookieOptions, cookieOptions } = require("../utils/cookies");
+
+exports.register = asyncErrorHandler(async (req, res, next) => {
+    const result = await services.register(req.body);
+    res.cookie("accessToken", result.accessToken, accessCookieOptions);
+
+    return res.status(201).json({
+        status: "success",
+        message: "OTP sent successfully. Please check your email",
+    });
+});
+exports.verifyOtp = asyncErrorHandler(async (req, res, next) => {
+    const result = await services.verifyOtp(req.body, req.registeredUser);
+    res.cookie("accessToken", result.accessToken, accessCookieOptions);
+
+    return res.status(201).json({
+        status: "success",
+        message: "Otp verified successfylly",
+    });
+});
+exports.resendOtp = asyncErrorHandler(async (req, res, next) => {
+    const result = await services.resendOtp(req.registeredUser);
+
+    return res.status(201).json({
+        status: "success",
+        message: "Otp resent successfylly",
+    });
+});
+exports.signup = asyncErrorHandler(async (req, res, next) => {
+    const result = await services.signup(req.body, req.registeredUser);
+    res.cookie("accessToken", result.accessToken, accessCookieOptions);
+    res.cookie("refreshToken", result.refreshToken, refreshCookieOptions);
+
+    return res.status(201).json({
+        status: "success",
+        message: "Signed up successfylly",
+        data: {
+            user: result.user,
+        }
+    });
+});
+exports.login = asyncErrorHandler(async (req, res, next) => {
+    const result = await services.login(req.body);
+
+    res.cookie("accessToken", result.accessToken, accessCookieOptions);
+    res.cookie("refreshToken", result.refreshToken, refreshCookieOptions);
+
+    return res.status(201).json({
+        status: "success",
+        message: "Login successful.",
+        data: {
+            user: result.user,
+        }
+    });
+});
+exports.refresh = asyncErrorHandler(async (req, res) => {
+    const result = await services.refresh(req.cookies.refreshToken);
+
+    res.cookie("accessToken", result.accessToken, accessCookieOptions);
+    res.cookie("refreshToken", result.refreshToken, refreshCookieOptions);
+
+    return res.status(200).json({
+        status: "success",
+        message: "Tokens refreshed successfully.",
+    });
+});
+exports.forget = asyncErrorHandler(async (req, res) => {
+    await services.forget(req.body);
+
+    return res.status(200).json({
+        status: "success",
+        message: "If an account exists, a reset link has been sent to the email.",
+    });
+});
+exports.reset = asyncErrorHandler(async (req, res) => {
+    const { token } = req.params;
+    await services.reset(token, req.body);
+
+    return res.status(200).json({
+        status: "success",
+        message: "Password reset successfully.",
+    });
+});
+exports.logout = asyncErrorHandler(async (req, res) => {
+    await services.logout(req.cookies.refreshToken);
+
+    res.clearCookie("accessToken", cookieOptions);
+    res.clearCookie("refreshToken", cookieOptions);
+
+    return res.status(200).json({
+        status: "success",
+        message: "Logged out successfully.",
+    });
+});
