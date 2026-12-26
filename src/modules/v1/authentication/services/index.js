@@ -395,7 +395,9 @@ const sanitizeClientData = (client) => {
 exports.generateClientTokens = async (payload) => {
     const { code, secret } = payload;
     const client = await CLIENT.getClientByCode(code);
-
+    if (!client || client.isDeleted) throw new CustomError("Client not found or deleted.", 400);
+    if (!client.isActive) throw new CustomError("Client account deactivated.", 400);
+    
     const isValid = await bcrypt.compareSecret(secret, client.secretHash);
     if (!isValid) throw new CustomError("Invalid credentials.", 400);
 
