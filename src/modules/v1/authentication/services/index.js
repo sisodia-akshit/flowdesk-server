@@ -8,7 +8,7 @@ const REGISTRATION = require("../repositories/registration");
 const SCOPE = require("../repositories/scope");
 const CLIENT = require("../repositories/client");
 const CLIENT_SCOPE = require("../repositories/clientScope");
-const REFRESH_TOKEN = require("../repositories/refreshToken");
+const SESSION = require("../repositories/session");
 const USERS = require("../../users/repositories");
 const PASSWORD_RESET = require("../repositories/passwordReset");
 const MAIL = require("../../../../shared/mail");
@@ -129,7 +129,7 @@ exports.signup = async (payload, registeredUser) => {
             isEmailVerified: true,
         }, tx);
 
-        const session = await REFRESH_TOKEN.create({
+        const session = await SESSION.create({
             userId: user.id,
             expiresAt: getTokenExpiry(process.env.JWT_REFRESH_EXPIRES),
         }, tx)
@@ -225,7 +225,7 @@ exports.login = async (payload) => {
             isActive: true
         }, tx);
 
-        session = await REFRESH_TOKEN.create({
+        session = await SESSION.create({
             userId: existing.id,
             expiresAt: getTokenExpiry(process.env.JWT_REFRESH_EXPIRES),
         }, tx);
@@ -242,9 +242,9 @@ exports.login = async (payload) => {
 }
 
 exports.refresh = async (session) => {
-    const existing = await REFRESH_TOKEN.findById(session.id);
+    const existing = await SESSION.findById(session.id);
     if (existing.revokedAt) {
-        await REFRESH_TOKEN.updateMany(existing.userId, {
+        await SESSION.updateMany(existing.userId, {
             revokedAt: new Date()
         })
         throw new CustomError("Previous session request found! Logging Out.", 401);
@@ -253,13 +253,13 @@ exports.refresh = async (session) => {
     let newSession;
     let user;
     await prisma.$transaction(async (tx) => {
-        await REFRESH_TOKEN.update(existing.id, {
+        await SESSION.update(existing.id, {
             revokedAt: new Date()
         }, tx)
         user = await USERS.findById(existing.userId, tx);
         if (!user || user.isDeleted) throw new CustomError("User not found or deleted.", 400);
         if (!user.isActive) throw new CustomError("User account deactivated.", 400);
-        newSession = await REFRESH_TOKEN.create({
+        newSession = await SESSION.create({
             userId: user.id,
             expiresAt: getTokenExpiry(process.env.JWT_REFRESH_EXPIRES),
         }, tx);
@@ -329,12 +329,12 @@ exports.reset = async (resetToken, { password }) => {
 };
 
 exports.logout = async (user) => {
-    const allSessions = await REFRESH_TOKEN.findAllSessionByUserId(user.id);
+    const allSessions = await SESSION.findAllSessionByUserId(user.id);
     if (!existing) return;
 
     await Promise.all(
         allSessions.map(curr => {
-            REFRESH_TOKEN.update(curr.id, {
+            SESSION.update(curr.id, {
                 revokedAt: new Date(),
             });
         })
@@ -399,7 +399,7 @@ exports.generateClientTokens = async (payload) => {
     const isValid = await bcrypt.compareSecret(secret, client.secretHash);
     if (!isValid) throw new CustomError("Invalid credentials.", 400);
 
-    const session = await REFRESH_TOKEN.create({
+    const session = await SESSION.create({
         clientId: client.id,
         expiresAt: getTokenExpiry(process.env.JWT_REFRESH_EXPIRES),
     });
@@ -407,6 +407,37 @@ exports.generateClientTokens = async (payload) => {
 
     const accessToken = generateClientAccessToken(resolverClient);
     const refreshToken = generateClientRefreshToken(session);
+    return {
+        accessToken,
+        refreshToken
+    };
+}
+exports.refreshClientTokens = async (session) => {
+    const existing = await SESSION.findById(session.id);
+    if (existing.revokedAt) {
+        await SESSION.updateMany(existing.clientId, {
+            revokedAt: new Date()
+        })
+        throw new CustomError("Revoked session request found! Logging Out.", 401);
+    };
+
+    let newSession;
+    let client;
+    await prisma.$transaction(async (tx) => {
+        await SESSION.update(existing.id, {
+            revokedAt: new Date()
+        }, tx)
+        client = await CLIENT.findById(existing.clientId, tx);
+        if (!client || client.isDeleted) throw new CustomError("Client not found or deleted.", 400);
+        if (!client.isActive) throw new CustomError("Client account deactivated.", 400);
+        newSession = await SESSION.create({
+            clientId: client.id,
+            expiresAt: getTokenExpiry(process.env.JWT_REFRESH_EXPIRES),
+        }, tx);
+    })
+    const resolverClient = sanitizeClientData(client)
+    const accessToken = generateClientAccessToken(resolverClient);
+    const refreshToken = generateClientRefreshToken(newSession);
     return {
         accessToken,
         refreshToken

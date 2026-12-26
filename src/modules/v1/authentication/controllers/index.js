@@ -134,10 +134,20 @@ exports.registerClient = asyncErrorHandler(async (req, res, next) => {
 exports.generateClientTokens = asyncErrorHandler(async (req, res, next) => {
     const result = await services.generateClientTokens(req.body);
     res.cookie("accessToken", result.accessToken, accessCookieOptions);
+    res.cookie("refreshToken", result.refreshToken, refreshCookieOptions);
 
     return res.status(200).json({
         status: "success",
-        message: "Token sent successfully.",
+        message: "Tokens sent successfully.",
+    });
+});
+exports.refreshClientTokens = asyncErrorHandler(async (req, res, next) => {
+    const result = await services.refreshClientTokens(req.session);
+    res.cookie("accessToken", result.accessToken, accessCookieOptions);
+
+    return res.status(200).json({
+        status: "success",
+        message: "Tokens refreshed successfully.",
     });
 });
 

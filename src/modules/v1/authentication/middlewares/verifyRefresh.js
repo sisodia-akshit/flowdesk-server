@@ -1,7 +1,6 @@
 const asyncErrorHandler = require("../../../../shared/errors/asyncErrorHandler");
 const CustomError = require("../../../../shared/errors/CustomError");
 const { verifyRefreshToken } = require("../../../../shared/jwt");
-const REFRESH = require("../repositories/refreshToken");
 
 const verifyRefresh = asyncErrorHandler(async (req, res, next) => {
     const token =
