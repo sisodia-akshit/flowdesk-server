@@ -71,3 +71,94 @@ exports.resetSchema = z.object({
       "Password must contain at least one special character"
     )
 });
+
+// oauth 2.0 oauth 2.0 oauth 2.0 oauth 2.0 oauth 2.0 oauth 2.0 oauth 2.0
+exports.registerScopeSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .min(3, "Scope code must be at least 3 characters")
+    .max(100, "Scope code cannot exceed 100 characters")
+    .regex(
+      /^[a-z]+:[a-z]+$/,
+      "Scope code must follow resource:action format"
+    ),
+
+  description: z
+    .string()
+    .trim()
+    .min(3, "Description must be at least 3 characters")
+    .max(255, "Description cannot exceed 255 characters")
+});
+exports.updateScopeSchema = z.object({
+  description: z
+    .string()
+    .trim()
+    .min(3)
+    .max(255)
+}).strict();
+exports.scopeIdSchema = z.object({
+  id: z.string().uuid("Invalid scope ID")
+});
+exports.scopeListSchema = z.object({
+  search: z.string().trim().optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(10)
+});
+
+exports.registerClientSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(3)
+    .max(150),
+
+  scopes: z
+    .array(z.string().uuid("Invalid scope ID"))
+    .min(1, "At least one scope is required")
+    .max(50)
+});
+
+exports.updateClientSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(3)
+    .max(150)
+    .optional(),
+
+  status: z
+    .enum(["ACTIVE", "REVOKED"])
+    .optional(),
+
+  scopes: z
+    .array(z.string().uuid("Invalid scope ID"))
+    .max(50)
+    .optional()
+}).strict().refine(
+  data => Object.keys(data).length > 0,
+  { message: "At least one field is required" }
+);
+
+exports.generateTokenSchema = z.object({
+  // grant_type: z.literal("client_credentials"),
+
+  code: z
+    .string()
+    .min(1, "Client code is required"),
+
+  secret: z
+    .string()
+    .min(1, "Client secret is required"),
+
+});
+
+exports.revokeTokenSchema = z.object({
+  token: z
+    .string()
+    .min(1, "Token is required"),
+
+  tokenType: z
+    .enum(["access_token", "refresh_token"])
+    .optional()
+});

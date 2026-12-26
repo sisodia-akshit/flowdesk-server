@@ -1,6 +1,6 @@
 const prisma = require("./prisma");
 
-async function connectDatabase() {
+(async () => {
     try {
         await prisma.$connect();
         console.log("Database connected successfully.");
@@ -9,6 +9,4 @@ async function connectDatabase() {
         console.error(error);
         process.exit(1);
     }
-}
-
-module.exports = connectDatabase;
+})();

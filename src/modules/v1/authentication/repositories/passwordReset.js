@@ -1,30 +1,30 @@
 const prisma = require("../../../../config/prisma");
 
-const create = async (data, tx = prisma) => {
+exports.create = async (data, tx = prisma) => {
   return tx.passwordReset.create({
     data,
   });
 };
 
-const findByUserId = async (userId, tx = prisma) => {
+exports.findByUserId = async (userId, tx = prisma) => {
   return tx.passwordReset.findFirst({
     where: {
       userId,
-      isUsed: false,
+      is_used: false,
     },
     orderBy: {
-      createdAt: "desc",
+      created_at: "desc",
     },
   });
 };
 
-const findByToken = async (tokenHash, tx = prisma) => {
+exports.findByToken = async (token_hash, tx = prisma) => {
   return tx.passwordReset.findFirst({
-    where: { tokenHash },
+    where: { token_hash },
   });
 };
 
-const update = async (id, data, tx = prisma) => {
+exports.update = async (id, data, tx = prisma) => {
   return tx.passwordReset.update({
     where: {
       id,
@@ -32,31 +32,3 @@ const update = async (id, data, tx = prisma) => {
     data,
   });
 };
-
-
-// const findByEmail = async (email, tx = prisma) => {
-//   return tx.refreshToken.findFirst({
-//     where: {
-//       email,
-//     },
-//   });
-// };
-
-
-
-// const remove = async (id, tx = prisma) => {
-//   return tx.refreshToken.delete({
-//     where: {
-//       id,
-//     },
-//   });
-// };
-
-const PASSWORD_RESET = {
-  create,
-  findByUserId,
-  findByToken,
-  update,
-};
-
-module.exports = PASSWORD_RESET;

@@ -5,6 +5,9 @@ const crypto = require("../utils/crypto");
 
 // Database Repositories 
 const REGISTRATION = require("../repositories/registration");
+const SCOPE = require("../repositories/scope");
+const CLIENT = require("../repositories/client");
+const CLIENT_SCOPE = require("../repositories/clientScope");
 const REFRESH_TOKEN = require("../repositories/refreshToken");
 const USERS = require("../../users/repositories");
 const PASSWORD_RESET = require("../repositories/passwordReset");
@@ -13,19 +16,8 @@ const MAIL = require("../../../../shared/mail");
 const { generateOtp, getOtpExpiry } = require("../../../../shared/otp");
 const { hasCooldownPassed } = require("../utils/hasCooldownPassed");
 const { sanitizeUser } = require("../../../../shared/sanitizeData");
-const { generateAccessToken, generateRefreshToken, verifyRefreshToken } = require("../../../../shared/jwt");
+const { generateAccessToken, generateRefreshToken, generateClientAccessToken, generateClientRefreshToken } = require("../../../../shared/jwt");
 const { getTokenExpiry } = require("../utils/getTokenExpiry");
-
-exports.findByEmail = async (email) => {
-    const existing = await REGISTRATION.findByEmail(email);
-    if (!existing) throw new CustomError("Email not found. Please register", 404);
-    return existing;
-}
-exports.findById = async (id) => {
-    const existing = await REGISTRATION.findById(id);
-    if (!existing) throw new CustomError("User not found. Please register", 404);
-    return existing;
-}
 
 exports.register = async (payload) => {
     const user = await USERS.findByEmail(payload.email);
@@ -37,14 +29,16 @@ exports.register = async (payload) => {
     let result;
     const existing = await REGISTRATION.findByEmail(payload.email);
     if (existing) {
-        if (!hasCooldownPassed(existing.lastOtpSentAt, Number(process.env.OTP_COOLDOWN_MINUTES ?? 2))) {
+        const OTPLastSent = existing.lastOtpSentAt;
+        const OTPCooldownTime = Number(process.env.OTP_COOLDOWN_MINUTES) || 2;
+        if (!hasCooldownPassed(OTPLastSent, OTPCooldownTime)) {
             throw new CustomError(
-                `Please wait ${process.env.OTP_COOLDOWN_MINUTES ?? 2} minutes before requesting another OTP.`,
+                `Multiple registration attempt found! Plese try again later`,
                 429,
             );
         }
         result = await REGISTRATION.update(existing.id, {
-            fullName: payload.fullName,
+            full_name: payload.fullName,
             email: payload.email,
             otpAttempts: 0,
             otpHash,
@@ -73,7 +67,7 @@ exports.register = async (payload) => {
         );
     }
 
-    const accessToken = generateAccessToken({ id: result.id });
+    const accessToken = generateAccessToken(result);
 
     return { accessToken };
 };
@@ -101,7 +95,13 @@ exports.verifyOtp = async (payload, registeredUser) => {
         otpVerifiedAt: new Date(),
         updatedAt: new Date(),
     });
-    const accessToken = generateAccessToken({ id: registeredUser.id });
+    const accessToken = generateAccessToken({
+        id: registeredUser.id,
+        email: registeredUser.email,
+        fullName: registeredUser.fullName,
+        isOtpVerified: true,
+        otpVerifiedAt: new Date(),
+    });
 
     return { accessToken };
 }
@@ -116,11 +116,6 @@ exports.signup = async (payload, registeredUser) => {
         throw new CustomError("Signup timeout. Please verify again", 400);
     }
 
-    const isAlreadyExist = await USERS.findByEmail(registeredUser.email);
-    if (isAlreadyExist) {
-        throw new CustomError("User already exists with this email. Please login", 409);
-    }
-
     const passwordHash = await bcrypt.hashPassword(payload.password);
     let user;
     let accessToken;
@@ -133,16 +128,16 @@ exports.signup = async (payload, registeredUser) => {
             password: passwordHash,
             isEmailVerified: true,
         }, tx);
-        accessToken = generateAccessToken({ id: user.id });
-        refreshToken = generateRefreshToken({ id: user.id })
 
-        await REFRESH_TOKEN.create({
+        const session = await REFRESH_TOKEN.create({
             userId: user.id,
-            token: refreshToken,
             expiresAt: getTokenExpiry(process.env.JWT_REFRESH_EXPIRES),
         }, tx)
 
         await REGISTRATION.remove(registeredUser.id, tx);
+
+        accessToken = generateAccessToken(sanitizeUser(user));
+        refreshToken = generateRefreshToken(session)
     });
 
 
@@ -219,48 +214,59 @@ exports.login = async (payload) => {
         throw new CustomError("Invalid email or password", 401);
     }
 
-    const accessToken = generateAccessToken({ id: existing.id })
-    const refreshToken = generateRefreshToken({ id: existing.id })
+    let user;
+    let session;
 
     await prisma.$transaction(async (tx) => {
-        await USERS.update(existing.id, {
+        user = await USERS.update(existing.id, {
             loginAttempts: 0,
             lockedUntil: null,
             lastLoginAt: new Date(),
             isActive: true
         }, tx);
 
-        await REFRESH_TOKEN.create({
+        session = await REFRESH_TOKEN.create({
             userId: existing.id,
-            token: refreshToken,
             expiresAt: getTokenExpiry(process.env.JWT_REFRESH_EXPIRES),
-        }, tx)
+        }, tx);
+
     });
+    const accessToken = generateAccessToken(sanitizeUser(user));
+    const refreshToken = generateRefreshToken(session);
 
     return {
-        user: sanitizeUser(existing),
+        user: sanitizeUser(user),
         accessToken,
         refreshToken,
     }
 }
 
-exports.refresh = async (refreshToken) => {
-    if (!refreshToken) throw new CustomError("Refresh token not found.", 404);;
-    if (!verifyRefreshToken(refreshToken)) throw new CustomError("Invalid refresh token.", 401);
+exports.refresh = async (session) => {
+    const existing = await REFRESH_TOKEN.findById(session.id);
+    if (existing.revokedAt) {
+        await REFRESH_TOKEN.updateMany(existing.userId, {
+            revokedAt: new Date()
+        })
+        throw new CustomError("Previous session request found! Logging Out.", 401);
+    };
 
-    const existing = await REFRESH_TOKEN.findByToken(refreshToken);
-    if (!existing) throw new CustomError("Invalid refresh token.", 401);
+    let newSession;
+    let user;
+    await prisma.$transaction(async (tx) => {
+        await REFRESH_TOKEN.update(existing.id, {
+            revokedAt: new Date()
+        }, tx)
+        user = await USERS.findById(existing.userId, tx);
+        if (!user || user.isDeleted) throw new CustomError("User not found or deleted.", 400);
+        if (!user.isActive) throw new CustomError("User account deactivated.", 400);
+        newSession = await REFRESH_TOKEN.create({
+            userId: user.id,
+            expiresAt: getTokenExpiry(process.env.JWT_REFRESH_EXPIRES),
+        }, tx);
+    })
 
-    if (existing.revokedAt) throw new CustomError("Refresh token has been revoked.", 401);
-    if (existing.expiresAt < new Date()) throw new CustomError("Refresh token has expired.", 401);
-
-    const accessToken = generateAccessToken({ id: existing.userId })
-    refreshToken = generateRefreshToken({ id: existing.userId })
-
-    await REFRESH_TOKEN.update(existing.id, {
-        token: refreshToken,
-        expiresAt: getTokenExpiry(process.env.JWT_REFRESH_EXPIRES),
-    });
+    const accessToken = generateAccessToken(sanitizeUser(user));
+    const refreshToken = generateRefreshToken(newSession);
 
     return {
         accessToken,
@@ -322,14 +328,87 @@ exports.reset = async (resetToken, { password }) => {
     });
 };
 
-exports.logout = async (refreshToken) => {
-    if (!refreshToken) return;
-    if (!verifyRefreshToken(refreshToken)) return;
-
-    const existing = await REFRESH_TOKEN.findByToken(refreshToken);
+exports.logout = async (user) => {
+    const allSessions = await REFRESH_TOKEN.findAllSessionByUserId(user.id);
     if (!existing) return;
 
-    await REFRESH_TOKEN.update(existing.id, {
-        revokedAt: new Date(),
-    });
+    await Promise.all(
+        allSessions.map(curr => {
+            REFRESH_TOKEN.update(curr.id, {
+                revokedAt: new Date(),
+            });
+        })
+    )
+
 };
+
+
+// OAuth 2.0 OAuth 2.0 OAuth 2.0 OAuth 2.0 OAuth 2.0 OAuth 2.0 OAuth 2.0 OAuth 2.0 OAuth 2.0
+exports.registerScope = async (payload) => {
+    await SCOPE.createScope(payload);
+}
+exports.getAllScopes = async (params, user) => {
+    return await SCOPE.getAllScopes(params);
+}
+exports.registerClient = async (payload) => {
+    const { name, scopes } = payload;
+    const secret = crypto.generateClientSecret();
+    const secretHash = await bcrypt.hashSecret(secret);
+
+    let client;
+    let resultScopes;
+    await prisma.$transaction(async (tx) => {
+        client = await CLIENT.createClient({
+            code: crypto.generateClientCode(name),
+            name,
+            secretHash,
+        }, tx);
+        resultScopes = await Promise.all(
+            scopes.map((scopeId) =>
+                CLIENT_SCOPE.createClientScope({
+                    clientId: client.id,
+                    scopeId,
+                }, tx)
+            )
+        );
+    })
+    return {
+        ...client,
+        scopes: resultScopes,
+        secret
+    }
+
+}
+const sanitizeClientData = (client) => {
+    const scopes = client.scopes?.map(
+        ({ scope }) => scope.code
+    ) || [];
+
+    return {
+        id: client.id,
+        code: client.code,
+        name: client.name,
+        expiresAt: client.expiresAt,
+        scopes
+    };
+};
+exports.generateClientTokens = async (payload) => {
+    const { code, secret } = payload;
+    const client = await CLIENT.getClientByCode(code);
+
+    const isValid = await bcrypt.compareSecret(secret, client.secretHash);
+    if (!isValid) throw new CustomError("Invalid credentials.", 400);
+
+    const session = await REFRESH_TOKEN.create({
+        clientId: client.id,
+        expiresAt: getTokenExpiry(process.env.JWT_REFRESH_EXPIRES),
+    });
+    const resolverClient = sanitizeClientData(client)
+
+    const accessToken = generateClientAccessToken(resolverClient);
+    const refreshToken = generateClientRefreshToken(session);
+    return {
+        accessToken,
+        refreshToken
+    };
+}

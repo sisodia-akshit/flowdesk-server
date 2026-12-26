@@ -6,16 +6,17 @@ const { verifyAccessToken } = require("./jwt");
 
 exports.verifyToken = async (token) => {
     const decoded = verifyAccessToken(token);
-    const user = await UserModel.findById(decoded.id);
-    if (!user) throw new CustomError("User not found!", 404);
-    if (!user.isActive) throw new CustomError("Account is inactive.", 403);
-    if (user.isDeleted) throw new CustomError("This account was deleted. Please contact admin.", 403);
-    if (user.passwordChangedAt &&
-        Math.floor(new Date(user.passwordChangedAt).getTime() / 1000) > decoded.iat
-    ) {
-        throw new CustomError("Password changed. Please login.", 401);
-    }
-    return user;
+    // deactive user refresh token session & change accessJWT & restart server 
+    // // const user = await UserModel.findById(decoded.id);
+    // // if (!user) throw new CustomError("User not found!", 404);
+    // // if (!user.isActive) throw new CustomError("Account is inactive.", 403);
+    // // if (user.isDeleted) throw new CustomError("This account was deleted. Please contact admin.", 403);
+    // // if (user.passwordChangedAt &&
+    // //     Math.floor(new Date(user.passwordChangedAt).getTime() / 1000) > decoded.iat
+    // // ) {
+    // //     throw new CustomError("Password changed. Please login.", 401);
+    // // }
+    return decoded;
 }
 
 exports.verifySignupToken = async (token) => {

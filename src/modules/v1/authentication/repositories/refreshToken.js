@@ -1,46 +1,38 @@
 const prisma = require("../../../../config/prisma");
 
-const findByEmail = async (email, tx = prisma) => {
-  return tx.refreshToken.findFirst({
-    where: {
-      email,
-    },
-  });
-};
-
-const findByToken = async (token, tx = prisma) => {
-  return tx.refreshToken.findFirst({
-    where: { token },
-  });
-};
-
-const create = async (data, tx = prisma) => {
-  return tx.refreshToken.create({
+exports.create = async (data, tx = prisma) => {
+  return tx.session.create({
     data,
   });
 };
-
-const update = async (id, data, tx = prisma) => {
-  return tx.refreshToken.update({
+exports.findById = async (id, tx = prisma) => {
+  return tx.session.findFirst({
+    where: {
+      id,
+    },
+  });
+};
+exports.update = async (id, data, tx = prisma) => {
+  return tx.session.update({
     where: {
       id,
     },
     data,
   });
 };
+exports.updateMany = async (user_id, data, tx = prisma) => {
+  return tx.session.updateMany({
+    where: {
+      userId,
+    },
+    data,
+  });
+};
 
-const remove = async (id, tx = prisma) => {
-  return tx.refreshToken.delete({
+exports.remove = async (id, tx = prisma) => {
+  return tx.session.delete({
     where: {
       id,
     },
   });
-};
-
-module.exports = {
-  findByEmail,
-  findByToken,
-  create,
-  update,
-  remove,
 };

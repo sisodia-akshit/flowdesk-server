@@ -1,7 +1,7 @@
 require("dotenv").config();
+require("./config/database");
 const http = require("http");
 
-const connectDatabase = require("./config/database");
 const { initSocket } = require("./config/socket");
 process.on("uncaughtException", (err) => {
     console.error("UNCAUGHT EXCEPTION! Shutting down...");
@@ -17,7 +17,6 @@ const PORT = process.env.PORT || 8000;
 
 async function bootstrap() {
     try {
-        await connectDatabase();
 
         httpServer = http.createServer(app);
         initSocket(httpServer);

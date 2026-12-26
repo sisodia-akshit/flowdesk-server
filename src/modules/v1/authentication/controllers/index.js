@@ -56,7 +56,7 @@ exports.login = asyncErrorHandler(async (req, res, next) => {
     });
 });
 exports.refresh = asyncErrorHandler(async (req, res) => {
-    const result = await services.refresh(req.cookies.refreshToken);
+    const result = await services.refresh(req.session);
 
     res.cookie("accessToken", result.accessToken, accessCookieOptions);
     res.cookie("refreshToken", result.refreshToken, refreshCookieOptions);
@@ -84,7 +84,7 @@ exports.reset = asyncErrorHandler(async (req, res) => {
     });
 });
 exports.logout = asyncErrorHandler(async (req, res) => {
-    await services.logout(req.cookies.refreshToken);
+    await services.logout(req.user);
 
     res.clearCookie("accessToken", cookieOptions);
     res.clearCookie("refreshToken", cookieOptions);
@@ -94,3 +94,51 @@ exports.logout = asyncErrorHandler(async (req, res) => {
         message: "Logged out successfully.",
     });
 });
+
+
+// oauth 2.0 oauth 2.0 oauth 2.0 oauth 2.0 oauth 2.0 oauth 2.0 oauth 2.0 oauth 2.0 oauth 2.0 oauth 2.0 oauth 2.0 
+exports.registerScope = asyncErrorHandler(async (req, res, next) => {
+    const result = await services.registerScope(req.body, req.user);
+
+    return res.status(201).json({
+        status: "success",
+        message: "Scope registered successfully",
+        result
+    });
+});
+exports.getAllScopes = asyncErrorHandler(async (req, res, next) => {
+    const result = await services.getAllScopes(req.params, req.user);
+
+    return res.status(201).json({
+        status: "success",
+        result,
+    });
+});
+exports.registerClient = asyncErrorHandler(async (req, res, next) => {
+    const result = await services.registerClient(req.body, req.user);
+
+    return res.status(201).json({
+        status: "success",
+        message: "Client registered successfully",
+        result
+    });
+});
+// exports.updateClient = asyncErrorHandler(async (req, res, next) => {
+//     const result = await services.updateClient(req.body);
+
+//     return res.status(201).json({
+//         status: "success",
+//         message: "Client's new Scope registered successfully",
+//     });
+// });
+exports.generateClientTokens = asyncErrorHandler(async (req, res, next) => {
+    const result = await services.generateClientTokens(req.body);
+    res.cookie("accessToken", result.accessToken, accessCookieOptions);
+
+    return res.status(200).json({
+        status: "success",
+        message: "Token sent successfully.",
+    });
+});
+
+
