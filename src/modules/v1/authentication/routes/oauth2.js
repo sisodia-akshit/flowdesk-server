@@ -1,6 +1,6 @@
 const router = require("express").Router();
 const c = require("../controllers")
-const verify = require("../../../../middleware/verify");
+const verify = require("../middlewares/verify");
 const validate = require("../../../../middleware/validate");
 const v = require("../validations");
 const verifyClientRefresh = require("../middlewares/verifyClientRefresh");

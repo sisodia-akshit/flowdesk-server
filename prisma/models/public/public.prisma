@@ -4,6 +4,7 @@ enum ClientStatus {
   EXPIRED
 
   @@map("client_status")
+  @@schema("public")
 }
 
 model Registration {
@@ -29,6 +30,7 @@ model Registration {
   isDeleted Boolean @default(false) @map("is_deleted")
 
   @@map("registrations")
+  @@schema("public")
 }
 
 model User {
@@ -59,8 +61,10 @@ model User {
 
   sessions       Session[]
   passwordResets PasswordReset[]
+  employees      Employee[]
 
   @@map("users")
+  @@schema("public")
 }
 
 model Client {
@@ -85,6 +89,7 @@ model Client {
   sessions Session[]
 
   @@map("clients")
+  @@schema("public")
 }
 
 model Scope {
@@ -98,6 +103,7 @@ model Scope {
   clients ClientScope[]
 
   @@map("scopes")
+  @@schema("public")
 }
 
 model ClientScope {
@@ -115,6 +121,7 @@ model ClientScope {
   @@index([scopeId])
 
   @@map("client_scopes")
+  @@schema("public")
 }
 
 model Session {
@@ -135,6 +142,7 @@ model Session {
   @@index([clientId])
 
   @@map("sessions")
+  @@schema("public")
 }
 
 model PasswordReset {
@@ -160,4 +168,59 @@ model PasswordReset {
   @@index([expiresAt])
 
   @@map("password_resets")
+  @@schema("public")
+}
+
+model Organization {
+  id String @id @default(uuid()) @db.Uuid
+
+  // Identification
+  code      String  @unique
+  name      String
+  legalName String? @map("legal_name")
+
+  // Branding
+  logoUrl String? @map("logo_url")
+  logoKey String? @map("logo_key")
+  website String?
+
+  // Classification
+  organizationType String? @map("organization_type")
+  industry         String?
+
+  // Contact Information
+  email        String?
+  phone        String?
+  supportEmail String? @map("support_email")
+  supportPhone String? @map("support_phone")
+
+  // Legal Information
+  registrationNumber      String? @map("registration_number")
+  taxIdentificationNumber String? @map("tax_identification_number")
+
+  // Regional Settings
+  timezone String @default("Asia/Kolkata")
+  locale   String @default("en-IN")
+  currency String @default("INR")
+
+  // Lifecycle
+  isActive  Boolean @default(true) @map("is_active")
+  isDeleted Boolean @default(false) @map("is_deleted")
+
+  // Audit
+  createdBy String   @map("created_by") @db.Uuid
+  updatedBy String?  @map("updated_by") @db.Uuid
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  businessUnits BusinessUnit[]
+  employees     Employee[]
+  departments   Department[]
+  locations     Location[]
+  roles         Role[]
+
+  @@map("organizations")
+  @@schema("public")
 }

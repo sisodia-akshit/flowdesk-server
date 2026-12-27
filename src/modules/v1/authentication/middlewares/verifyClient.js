@@ -1,6 +1,6 @@
-const asyncErrorHandler = require("../shared/errors/asyncErrorHandler");
-const CustomError = require("../shared/errors/CustomError");
-const { verifyClientAccessToken } = require("../shared/jwt");
+const asyncErrorHandler = require("../../../../shared/errors/asyncErrorHandler");
+const CustomError = require("../../../../shared/errors/CustomError");
+const { verifyClientAccessToken } = require("../../../../shared/jwt");
 const verifyClient = asyncErrorHandler(async (req, res, next) => {
     const token =
         req.cookies?.accessToken ||

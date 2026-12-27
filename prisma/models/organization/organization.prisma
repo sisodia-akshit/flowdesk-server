@@ -1,0 +1,197 @@
+model BusinessUnit {
+  id   String @id @db.Uuid
+  code String
+  name String
+
+  organizationId String       @map("organization_id") @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  departments Department[]
+  employees   EmployeeBusinessUnit[]
+
+  isActive  Boolean @default(true) @map("is_active")
+  isDeleted Boolean @default(false) @map("is_deleted")
+
+  createdBy String   @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([organizationId, code])
+  @@index([organizationId])
+  @@map("business_units")
+  @@schema("organization")
+}
+
+model Location {
+  id String @id @db.Uuid
+
+  name    String
+
+  country String
+  state   String
+  city    String
+
+  organizationId String       @map("organization_id") @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  isActive  Boolean @default(true) @map("is_active")
+  isDeleted Boolean @default(false) @map("is_deleted")
+ 
+  createdBy String   @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  employees Employee[]
+
+  @@unique([organizationId, name, city, state, country])
+  @@index([organizationId])
+  @@map("locations")
+  @@schema("organization")
+}
+
+model Department {
+  id   String @id @db.Uuid
+  name String
+
+  organizationId String       @map("organization_id") @db.Uuid
+  businessUnitId String?      @map("business_unit_id") @db.Uuid
+
+  organization Organization  @relation(fields: [organizationId], references: [id])
+  businessUnit BusinessUnit? @relation(fields: [businessUnitId], references: [id])
+
+  designations Designation[]
+  employees    Employee[]
+
+  isActive  Boolean @default(true) @map("is_active")
+  isDeleted Boolean @default(false) @map("is_deleted")
+
+  createdBy String   @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([organizationId])
+  @@index([businessUnitId])
+  @@map("departments")
+  @@schema("organization")
+}
+
+model Designation {
+  id String @id @db.Uuid
+
+  title String
+  grade String?
+
+  departmentId String     @map("department_id") @db.Uuid
+  department   Department @relation(fields: [departmentId], references: [id])
+
+  employees Employee[]
+
+  isActive  Boolean @default(true) @map("is_active")
+  isDeleted Boolean @default(false) @map("is_deleted")
+
+  createdBy String   @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([departmentId, title])
+  @@index([departmentId])
+  @@map("designations")
+  @@schema("organization")
+}
+
+model Role {
+  id String @id @db.Uuid
+
+  name        String
+  description String?
+
+  organizationId String       @map("organization_id") @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  level Int
+
+  createdBy String   @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  isActive  Boolean @default(true) @map("is_active")
+  isDeleted Boolean @default(false) @map("is_deleted")
+
+  employees Employee[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
+  @@map("roles")
+  @@schema("organization")
+}
+
+model Employee {
+  id String @id @db.Uuid
+
+  code      String  @map("employee_code")
+  workEmail String? @map("work_email")
+  phone     String?
+
+  userId         String @map("user_id") @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  departmentId   String @map("department_id") @db.Uuid
+  designationId  String @map("designation_id") @db.Uuid
+  locationId     String @map("location_id") @db.Uuid
+  roleId         String @map("role_id") @db.Uuid
+
+  reportingManagerId String? @map("reporting_manager_id") @db.Uuid
+
+  joiningDate DateTime @map("joining_date")
+  isOnboarded Boolean  @default(false) @map("is_onboarded")
+
+  user         User         @relation(fields: [userId], references: [id])
+  organization Organization @relation(fields: [organizationId], references: [id])
+  department   Department   @relation(fields: [departmentId], references: [id])
+  designation  Designation  @relation(fields: [designationId], references: [id])
+  location     Location     @relation(fields: [locationId], references: [id])
+  role         Role         @relation(fields: [roleId], references: [id])
+
+  businessUnitAssignments EmployeeBusinessUnit[]
+
+  reportingManager Employee?  @relation("EmployeeReporting", fields: [reportingManagerId], references: [id])
+  directReports    Employee[] @relation("EmployeeReporting")
+
+  isActive  Boolean @default(true) @map("is_active")
+  isDeleted Boolean @default(false) @map("is_deleted")
+
+  createdBy String   @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([organizationId])
+  @@index([departmentId])
+  @@index([designationId])
+  @@index([locationId])
+  @@index([roleId])
+  @@index([reportingManagerId])
+  @@map("employees")
+  @@schema("organization")
+}
+
+model EmployeeBusinessUnit {
+  id String @id @default(uuid()) @db.Uuid
+
+  employeeId    String @map("employee_id") @db.Uuid
+  businessUnitId String @map("business_unit_id") @db.Uuid
+
+  isPrimary Boolean @default(false) @map("is_primary")
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  businessUnit BusinessUnit @relation(fields: [businessUnitId], references: [id], onDelete: Cascade)
+
+  createdBy String   @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([employeeId, businessUnitId])
+  @@index([businessUnitId])
+
+  @@map("employee_business_units")
+  @@schema("organization")
+}

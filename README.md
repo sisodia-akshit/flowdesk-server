@@ -44,4 +44,10 @@ Every new Feature must built as a module
 4. create you new modules routes and all
 5. add new module route in modules/v1(currentVersion)/newModuleName
 
+<!-- Middlewares -->
+
+verify - accessToken verification
+velidate - validation (uses velidationSchema)
+upload - upload file/files or image
+
 NOTE: Please Follow Structure to import or export files

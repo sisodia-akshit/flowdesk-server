@@ -1,6 +1,6 @@
-const asyncErrorHandler = require("../shared/errors/asyncErrorHandler");
-const CustomError = require("../shared/errors/CustomError");
-const { verifyAccessToken } = require("../shared/jwt");
+const asyncErrorHandler = require("../../../../shared/errors/asyncErrorHandler");
+const CustomError = require("../../../../shared/errors/CustomError");
+const { verifyAccessToken } = require("../../../../shared/jwt");
 
 const verify = asyncErrorHandler(async (req, res, next) => {
     const token =

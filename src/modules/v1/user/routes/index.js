@@ -3,7 +3,7 @@ const controllers = require("../controllers");
 // const { authenticate } = require("../../middleware/auth.middleware");
 const validate = require("../../../../middleware/validate");
 const validations = require("../validations");
-const verify = require("../../../../middleware/verify");
+const verify = require("../../authentication/middlewares/verify");
 
 router.get("/me", verify, controllers.getMe);
 router.get("/", verify, controllers.getAll);

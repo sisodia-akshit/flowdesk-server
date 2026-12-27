@@ -9,7 +9,7 @@ const SCOPE = require("../repositories/scope");
 const CLIENT = require("../repositories/client");
 const CLIENT_SCOPE = require("../repositories/clientScope");
 const SESSION = require("../repositories/session");
-const USERS = require("../../users/repositories");
+const USERS = require("../../user/repositories");
 const PASSWORD_RESET = require("../repositories/passwordReset");
 const MAIL = require("../../../../shared/mail");
 

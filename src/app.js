@@ -3,12 +3,20 @@ const helmet = require("helmet");
 const cors = require("cors");
 const morgan = require("morgan");
 const cookieParser = require("cookie-parser");
+const rateLimit = require("express-rate-limit");
 
 const { requestLogger } = require("./monitoring");
 const CustomError = require("./shared/errors/CustomError");
 const globalErrorHandler = require("./shared/errors/globalErrorHandler");
 const corsOptions = require("./shared/corsOptions");
 const app = express();
+
+let limiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 1000,
+    message: "Too many requests from this IP, please try again later.",
+});
+app.use(limiter);
 
 if (process.env.NODE_ENV === 'development') {
     app.use(morgan("dev"));

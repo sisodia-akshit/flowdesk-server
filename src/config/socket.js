@@ -1,8 +1,8 @@
 const { Server } = require("socket.io");
 const CustomError = require("../shared/errors/CustomError");
 const cookie = require("cookie");
-const { verifyToken } = require("../shared/verifyToken");
 const corsOptions = require("../shared/corsOptions");
+const { verifyAccessToken } = require("../shared/jwt");
 
 
 let io;
@@ -19,7 +19,8 @@ exports.initSocket = (server) => {
       const token = parsed?.token || socket.handshake.auth?.token;
 
       if (!token) next(new CustomError("Authentication required.", 401));
-      socket.user = verifyToken(token);
+      const decoded = verifyAccessToken(token);
+      socket.user = decoded;
       next();
     } catch (error) {
       return next(error);
