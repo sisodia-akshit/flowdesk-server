@@ -47,6 +47,7 @@ exports.update = asyncHandler(async (id, data, tx = prisma) => {
   return tx.user.update({
     where: {
       id,
+      isDeleted: false
     },
     data,
   });

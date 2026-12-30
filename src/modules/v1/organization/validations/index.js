@@ -1,11 +1,14 @@
 const { z } = require("zod");
 
-exports.createOrganizationSchema = z.object({
+const path = require("path")
+const moduleName = path.basename(path.resolve(__dirname, ".."));
+
+exports.createSchema = z.object({
     name: z
         .string()
         .trim()
-        .min(3, "Organization name must be at least 3 characters")
-        .max(100, "Organization name cannot exceed 100 characters"),
+        .min(3, `${moduleName} name must be at least 3 characters`)
+        .max(100, `${moduleName} name cannot exceed 100 characters`),
 
     legalName: z.string().trim().max(150).optional(),
     organizationType: z.string().trim().optional(),
@@ -13,7 +16,7 @@ exports.createOrganizationSchema = z.object({
 });
 
 
-exports.getOrganizationsSchema = z.object({
+exports.getSchema = z.object({
     search: z.string().trim().optional(),
     isActive: z
         .enum(["true", "false"])
@@ -37,18 +40,18 @@ exports.getOrganizationsSchema = z.object({
         .default("desc"),
 });
 
-exports.updateOrganizationSchema = z.object({
+exports.updateSchema = z.object({
     name: z
         .string()
         .trim()
-        .min(3, "Organization name must be at least 3 characters")
-        .max(100, "Organization name cannot exceed 100 characters")
+        .min(3, `${moduleName} name must be at least 3 characters`)
+        .max(100, `${moduleName} name cannot exceed 100 characters`)
         .optional(),
 
     legalName: z.string().trim().max(150).optional(),
     organizationType: z.string().trim().optional(),
     industry: z.string().trim().optional(),
-}).strict("Only name, legalName, organizationType, and industry are allowed")
+}).strict()
     .refine(
         (data) => Object.keys(data).length > 0,
         "At least one field must be provided for update"

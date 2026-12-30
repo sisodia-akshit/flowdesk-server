@@ -1,6 +1,6 @@
 const crypto = require("crypto");
 
-const generateOrganizationCode = (organizationName) => {
+const generateCode = (organizationName) => {
     const prefix = organizationName
         .trim()
         .toUpperCase()
@@ -13,4 +13,4 @@ const generateOrganizationCode = (organizationName) => {
     return `${prefix || "ORG"}-${suffix}`;
 };
 
-module.exports = generateOrganizationCode;
+module.exports = generateCode;

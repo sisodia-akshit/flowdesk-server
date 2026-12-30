@@ -8,7 +8,6 @@ const {
 } = require("@countrystatecity/countries");
 
 const asyncErrorHandler = require("../../../../shared/errors/asyncErrorHandler");
-const s = require("../services");
 
 exports.getCountries = asyncErrorHandler(async (req, res, next) => {
     const countries = await getCountries();

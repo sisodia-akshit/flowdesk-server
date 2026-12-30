@@ -1,6 +1,6 @@
 const router = require("express").Router();
-const verify = require("../../authentication/middlewares/verify");
-const c = require("../controllers/countries")
+const verify = require("../authentication/middlewares/verify");
+const c = require("./controllers")
 
 router.get("/", verify, c.getCountries);
 router.get("/:country", verify, c.getStatesByCountryCode);

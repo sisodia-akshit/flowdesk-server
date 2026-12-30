@@ -1,13 +1,15 @@
 const CustomError = require("../../../../shared/errors/CustomError");
-const ORGANIZATION = require("../repositories/organization");
-const generateOrganizationCode = require("../utils/generateOrganizationCode");
+const REPOSITORY = require("../repositories");
+const generateCode = require("../../../../shared/generateCode");
 
-exports.createOrgaization = async (payload, file, user) => {
+const path = require("path")
+const moduleName = path.basename(path.resolve(__dirname, ".."));
+
+exports.create = async (payload, file, user) => {
     const { name, ...rest } = payload;
-    const code = generateOrganizationCode(name);
+    const code = generateCode(name);
 
-
-    return await ORGANIZATION.create({
+    return await REPOSITORY.create({
         code,
         name,
         ...rest,
@@ -18,73 +20,73 @@ exports.createOrgaization = async (payload, file, user) => {
         createdBy: user.id
     })
 }
-exports.getAllOrgaization = async (query, user) => {
-    return await ORGANIZATION.getAll(query)
+exports.getAll = async (query, user) => {
+    return await REPOSITORY.getAll(query)
 }
 exports.getById = async (params, user) => {
-    return await ORGANIZATION.getById(params.id)
+    return await REPOSITORY.getById(params.id)
 }
-exports.updateOrgaizationLogo = async (params, file, user) => {
-    const organization = await ORGANIZATION.getById(params.id);
-    if (!organization) {
-        throw new CustomError("Organization not found or deleted.", 404);
+exports.updateLogo = async (params, file, user) => {
+    const exists = await REPOSITORY.getById(params.id);
+    if (!exists) {
+        throw new CustomError(`${moduleName} not found or deleted.`, 404);
     }
-    if (organization.createdBy !== user.id) throw new CustomError("You cannot update this organization", 400)
+    if (exists.createdBy !== user.id) throw new CustomError(`You cannot update this ${moduleName}`, 400)
 
-    return await ORGANIZATION.update(params.id, {
+    return await REPOSITORY.update(params.id, {
         logoUrl: file?.url || null,
         logoPublicId: file?.publicId || null,
     })
 }
-exports.updateOrganization = async (params, payload, user) => {
-    const organization = await ORGANIZATION.getById(params.id);
-    if (!organization) {
-        throw new CustomError("Organization not found or deleted.", 404);
+exports.update = async (params, payload, user) => {
+    const exists = await REPOSITORY.getById(params.id);
+    if (!exists) {
+        throw new CustomError(`${moduleName} not found or deleted.`, 404);
     }
-    if (organization.createdBy !== user.id) throw new CustomError("You cannot update this organization", 400)
+    if (exists.createdBy !== user.id) throw new CustomError(`You cannot update this ${moduleName}`, 400)
 
     const hasChanges = Object.keys(payload).some(
-        (key) => payload[key] !== organization[key]
+        (key) => payload[key] !== exists[key]
     );
 
     if (!hasChanges) {
         throw new CustomError("No changes detected.", 400);
     }
-    return await ORGANIZATION.update(params.id, payload)
+    return await REPOSITORY.update(params.id, payload)
 }
-exports.deactivateOrganization = async (params, user) => {
-    const organization = await ORGANIZATION.getById(params.id);
-    if (!organization) {
-        throw new CustomError("Organization not found or deleted.", 404);
+exports.deactivate = async (params, user) => {
+    const exists = await REPOSITORY.getById(params.id);
+    if (!exists) {
+        throw new CustomError(`${moduleName} not found or deleted.`, 404);
     }
-    if (organization.createdBy !== user.id) throw new CustomError("You cannot update this organization", 400);
+    if (exists.createdBy !== user.id) throw new CustomError(`You cannot update this ${moduleName}`, 400);
 
-    return await ORGANIZATION.update(params.id, { isActive: false });
+    return await REPOSITORY.update(params.id, { isActive: false });
 }
-exports.reactivateOrganization = async (params, user) => {
-    const organization = await ORGANIZATION.getById(params.id);
-    if (!organization) {
-        throw new CustomError("Organization not found or deleted.", 404);
+exports.reactivate = async (params, user) => {
+    const exists = await REPOSITORY.getById(params.id);
+    if (!exists) {
+        throw new CustomError(`${moduleName} not found or deleted.`, 404);
     }
-    if (organization.createdBy !== user.id) throw new CustomError("You cannot update this organization", 400);
+    if (exists.createdBy !== user.id) throw new CustomError(`You cannot update this ${moduleName}`, 400);
 
-    return await ORGANIZATION.update(params.id, { isActive: true });
+    return await REPOSITORY.update(params.id, { isActive: true });
 }
-exports.deleteOrganization = async (params, user) => {
-    const organization = await ORGANIZATION.getById(params.id);
-    if (!organization) {
-        throw new CustomError("Organization not found or deleted.", 404);
+exports.delete = async (params, user) => {
+    const exists = await REPOSITORY.getById(params.id);
+    if (!exists) {
+        throw new CustomError(`${moduleName} not found or deleted.`, 404);
     }
-    if (organization.createdBy !== user.id) throw new CustomError("You cannot delete this organization", 400);
+    if (exists.createdBy !== user.id) throw new CustomError(`You cannot delete this ${moduleName}`, 400);
 
-    return await ORGANIZATION.update(params.id, { isdeleted: true, isActive: false });
+    return await REPOSITORY.update(params.id, { isdeleted: true, isActive: false });
 }
-exports.restoreOrganization = async (params, user) => {
-    const organization = await ORGANIZATION.getById(params.id);
-    if (!organization) {
-        throw new CustomError("Organization not found or deleted.", 404);
+exports.restore = async (params, user) => {
+    const exists = await REPOSITORY.getById(params.id);
+    if (!exists) {
+        throw new CustomError(`${moduleName} not found or deleted.`, 404);
     }
-    if (organization.createdBy !== user.id) throw new CustomError("You cannot delete this organization", 400);
+    if (exists.createdBy !== user.id) throw new CustomError(`You cannot delete this ${moduleName}`, 400);
 
-    return await ORGANIZATION.update(params.id, { isdeleted: false, isActive: true });
+    return await REPOSITORY.restore(params.id);
 }

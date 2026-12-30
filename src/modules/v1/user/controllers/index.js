@@ -1,7 +1,16 @@
 const asyncErrorHandler = require("../../../../shared/errors/asyncErrorHandler");
 const services = require("../services");
 
+const path = require("path")
+const moduleName = path.basename(path.resolve(__dirname, ".."));
 
+exports.uploadAvatar = asyncErrorHandler(async (req, res) => {
+    await services.uploadAvatar(req.params, req.file, req.user)
+    res.status(200).json({
+        status: "success",
+        message: `Avatar updated successfully`,
+    })
+});
 exports.getMe = asyncErrorHandler(async (req, res) => {
     res.status(200).json({
         status: "success",
@@ -12,7 +21,7 @@ exports.getAll = asyncErrorHandler(async (req, res, next) => {
     const result = await services.findAll(req.query, req.user)
     res.status(200).json({
         status: "success",
-        data: result
+        result
     })
 })
 exports.getById = asyncErrorHandler(async (req, res) => {
@@ -20,13 +29,13 @@ exports.getById = asyncErrorHandler(async (req, res) => {
     const result = await services.findById(id);
     res.status(200).json({
         status: "success",
-        data: result,
+        result,
     });
 });
 exports.updateMe = asyncErrorHandler(async (req, res) => {
-    await USER_SERVICES.updateMe(req.body, req.user)
+    await services.updateMe(req.body, req.user)
     res.status(200).json({
         status: "success",
-        data: "Profile Updated Successfully"
+        message: `Profile updated successfully`
     })
 });

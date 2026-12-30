@@ -1,16 +1,19 @@
 const asyncErrorHandler = require("../../../../shared/errors/asyncErrorHandler");
 const s = require("../services");
 
+const path = require("path")
+const moduleName = path.basename(path.resolve(__dirname, ".."));
+
 exports.create = asyncErrorHandler(async (req, res, next) => {
-    const result = await s.createOrgaization(req.body, req.file, req.user)
+    const result = await s.create(req.body, req.file, req.user)
     res.status(201).json({
         status: "success",
-        message: "organization created successfully",
+        message: `${moduleName} created successfully`,
         result
     })
 })
 exports.getAll = asyncErrorHandler(async (req, res, next) => {
-    const result = await s.getAllOrgaization(req.query, req.user)
+    const result = await s.getAll(req.query, req.user)
     res.status(200).json({
         status: "success",
         result
@@ -24,46 +27,46 @@ exports.getById = asyncErrorHandler(async (req, res, next) => {
     })
 })
 exports.updateLogo = asyncErrorHandler(async (req, res, next) => {
-    const result = await s.updateOrgaizationLogo(req.params, req.file, req.user)
+    const result = await s.updateLogo(req.params, req.file, req.user)
     res.status(200).json({
         status: "success",
-        message: "organization updated successfully",
+        message: `${moduleName} logo updated successfully`,
         result
     })
 })
 exports.update = asyncErrorHandler(async (req, res, next) => {
-    const result = await s.updateOrganization(req.params, req.body, req.user)
+    const result = await s.update(req.params, req.body, req.user)
     res.status(200).json({
         status: "success",
-        message: "organization updated successfully",
+        message: `${moduleName} updated successfully`,
         result
     })
 })
 exports.deactivate = asyncErrorHandler(async (req, res, next) => {
-    await s.deactivateOrganization(req.params, req.user)
+    await s.deactivate(req.params, req.user)
     res.status(200).json({
         status: "success",
-        message: "organization deactivated successfully",
+        message: `${moduleName} deactivated successfully`,
     })
 })
 exports.reactivate = asyncErrorHandler(async (req, res, next) => {
-    await s.reactivateOrganization(req.params, req.user)
+    await s.reactivate(req.params, req.user)
     res.status(200).json({
         status: "success",
-        message: "organization reactivated successfully",
+        message: `${moduleName} reactivated successfully`,
     })
 })
 exports.delete = asyncErrorHandler(async (req, res, next) => {
-    await s.deleteOrganization(req.params, req.user)
+    await s.delete(req.params, req.user)
     res.status(200).json({
         status: "success",
-        message: "organization deleted successfully",
+        message: `${moduleName} deleted successfully`,
     })
 })
 exports.restore = asyncErrorHandler(async (req, res, next) => {
-    await s.restoreOrganization(req.params, req.user)
+    await s.restore(req.params, req.user)
     res.status(200).json({
         status: "success",
-        message: "organization restored successfully",
+        message: `${moduleName} restored successfully`,
     })
 })

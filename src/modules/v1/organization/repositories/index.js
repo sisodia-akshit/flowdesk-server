@@ -1,8 +1,11 @@
 const prisma = require("../../../../config/prisma");
 const asyncHandler = require("../../../../shared/errors/asyncHandler");
 
+const path = require("path")
+const moduleName = path.basename(path.resolve(__dirname, ".."));
+
 exports.create = asyncHandler(async (data, tx = prisma) => {
-    return tx.organization.create({
+    return tx[moduleName].create({
         data: {
             code: data.code,
             name: data.name,
@@ -79,7 +82,7 @@ exports.getAll = asyncHandler(async (query, tx = prisma) => {
     };
 
     const [organizations, totalRecords] = await tx.$transaction([
-        tx.organization.findMany({
+        tx[moduleName].findMany({
             where,
             select: {
                 id: true,
@@ -98,7 +101,7 @@ exports.getAll = asyncHandler(async (query, tx = prisma) => {
             orderBy,
         }),
 
-        tx.organization.count({ where }),
+        tx[moduleName].count({ where }),
     ]);
 
     return {
@@ -114,7 +117,7 @@ exports.getAll = asyncHandler(async (query, tx = prisma) => {
     };
 });
 exports.getById = asyncHandler(async (id, tx = prisma) => {
-    return tx.organization.findFirst({
+    return tx[moduleName].findFirst({
         where: {
             id,
             isDeleted: false
@@ -134,11 +137,23 @@ exports.getById = asyncHandler(async (id, tx = prisma) => {
     })
 });
 exports.update = asyncHandler(async (id, data, tx = prisma) => {
-    return tx.organization.update({
+    return tx[moduleName].update({
         where: {
             id,
             isDeleted: false
         },
         data
+    })
+});
+exports.restore = asyncHandler(async (id, tx = prisma) => {
+    return tx[moduleName].update({
+        where: {
+            id,
+            isDeleted: true
+        },
+        data: {
+            isDeleted: false,
+            isActive: true,
+        }
     })
 });
